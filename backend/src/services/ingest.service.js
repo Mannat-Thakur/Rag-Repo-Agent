@@ -1,4 +1,4 @@
-import { cloneRepo, listRelevantFiles, cleanupClone } from './github.service.js';
+import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.js';
 import { chunkFile } from './chunking.service.js';
 import { embedDocuments } from './embedding.service.js';
 import { ensureCollection, deleteRepoVectors, upsertChunks } from './vectorstore.service.js';
@@ -34,7 +34,8 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
 
   try {
     onProgress('cloning');
-    localPath = await cloneRepo(cloneUrl);
+        localPath = await cloneRepo(cloneUrl);
+    const commitSha = await getHeadSha(localPath);
 
     onProgress('filtering');
     const files = await listRelevantFiles(localPath);
@@ -47,7 +48,8 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
 
     onProgress('chunking');
     const chunks = [];
-    for (const file of files) chunks.push(...(await chunkFile(file)));
+        for (const file of files) chunks.push(...(await chunkFile(file)));
+    for (const chunk of chunks) chunk.metadata.commitSha = commitSha;
     if (chunks.length > MAX_CHUNKS) {
       throw new Error(`Repository too large: ${chunks.length} chunks (limit ${MAX_CHUNKS})`);
     }
@@ -63,6 +65,7 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
     onProgress('done');
     return {
       repoId,
+      commitSha,
       files: files.length,
       chunks: chunks.length,
       seconds: Math.round((Date.now() - startedAt) / 1000),

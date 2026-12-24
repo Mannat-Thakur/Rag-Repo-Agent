@@ -129,3 +129,11 @@ export async function listRelevantFiles(rootDir) {
 export async function cleanupClone(localPath) {
   await fs.rm(localPath, { recursive: true, force: true });
 }
+
+/**
+ * Returns the commit SHA a clone points at, so citations can link to the
+ * exact version of the code that was indexed.
+ */
+export async function getHeadSha(localPath) {
+  return (await simpleGit(localPath).revparse(['HEAD'])).trim();
+}
