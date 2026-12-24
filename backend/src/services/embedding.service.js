@@ -1,15 +1,10 @@
-import { GoogleGenAI } from '@google/genai';
-import { config } from '../config/env.js';
+import { ai } from '../config/gemini.js';
 
 const EMBEDDING_MODEL = 'gemini-embedding-001';
 const BATCH_SIZE = 50;
 const MAX_RETRIES = 4;
 
-if (!config.geminiApiKey) {
-  throw new Error('GEMINI_API_KEY is missing. Add it to backend/.env');
-}
 
-const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
