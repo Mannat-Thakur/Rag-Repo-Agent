@@ -78,10 +78,10 @@ export async function searchChunks(repoId, queryVector, limit = 5) {
   return result.points.map((p) => ({ score: p.score, ...p.payload }));
 }
 
-// List the unique file paths indexed for one repo, sorted alphabetically.
+// Map every file path indexed for one repo to the commit it was indexed at.
 // Each file has many chunks, so we page through all of them and de-duplicate.
-export async function listRepoFiles(repoId, pageSize = 256) {
-  const paths = new Set();
+export async function getIndexedFiles(repoId, pageSize = 256) {
+  const files = new Map();
   let offset;
 
   do {
@@ -89,12 +89,17 @@ export async function listRepoFiles(repoId, pageSize = 256) {
       filter: repoFilter(repoId),
       limit: pageSize,
       offset,
-      with_payload: ['relativePath'], // skip chunk content, we only need paths
+      with_payload: ['relativePath', 'commitSha'], // skip the chunk content
       with_vector: false,
     });
-    for (const point of page.points) paths.add(point.payload.relativePath);
+    for (const { payload } of page.points) files.set(payload.relativePath, payload.commitSha);
     offset = page.next_page_offset; // null on the last page
   } while (offset != null);
 
-  return [...paths].sort();
+  return files;
+}
+
+// List the unique file paths indexed for one repo, sorted alphabetically.
+export async function listRepoFiles(repoId, pageSize) {
+  return [...(await getIndexedFiles(repoId, pageSize)).keys()].sort();
 }
