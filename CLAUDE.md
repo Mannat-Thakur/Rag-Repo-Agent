@@ -1,0 +1,87 @@
+# RAG Repo Agent
+ 
+A user pastes a public GitHub repo URL and asks questions about it. Answers come
+only from that repo's code, with links to the exact lines that were used.
+This is a portfolio project, so the owner must be able to explain every part in an interview.
+ 
+## How to work with me
+- Teach as you build: explain the concept and the reason before writing code.
+- One small step at a time. Show me what you plan to change and wait for my OK.
+- After each step, tell me the command that checks it and what output to expect.
+- Prefer real test output over assumptions. If something is untested, say so.
+- Make small commits with messages like `feat(backend): ...`. Ask before you commit or push.
+- Never read, print or commit `backend/.env`.
+ 
+## Environment
+- Windows, Git Bash, VS Code, Node 24.
+- Run backend scripts from `backend/`, because `.env` and the temp clone folder are relative to it.
+- Ingestion clones from GitHub, so it only sees code that has been pushed.
+ 
+```bash
+cd backend
+npm run dev                      # server on port 5000
+node scripts/test-chunking.mjs   # no Gemini calls
+node scripts/test-ingest.mjs     # real pipeline, uses Gemini quota
+node scripts/test-chat.mjs       # uses Gemini quota
+```
+ 
+There is no automated test suite yet, only the scripts in `backend/scripts/`.
+ 
+## Architecture
+Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
+- `github.service.js`: shallow clone, file filtering, cleanup, commit SHA
+- `chunking.service.js`: line-based chunks (max 700 chars) with exact line numbers
+- `embedding.service.js`: `gemini-embedding-001`, 3072 dimensions, batches of 50
+- `vectorstore.service.js`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
+- `ingest.service.js`: validate URL, clone, filter, chunk, embed, delete old data, store
+- `jobstore.service.js`: in-memory jobs, to be replaced in Phase C
+- `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, answer with citations
+ 
+Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`, `GET /health`.
+The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
+ 
+## Rules to keep
+- Repo content, user input and model tool arguments are all untrusted.
+- Rebuild clone URLs from the parsed owner and repo. Never pass user input to git.
+- Every vector search must filter by `repoId`.
+- Unexpected errors are logged on the server and shown to users as a generic message.
+- Line numbers are carried through chunking, never found by searching text afterwards.
+ 
+## Fix first
+Both are done:
+- [x] `listRelevantFiles` skips symlinks, so a malicious repo cannot expose the server's `.env`.
+- [x] `ingest.service.js` throws `IngestError` in all 5 places, so users see the real reason
+      instead of "internal error".
+ 
+## Roadmap
+- [x] Ingestion pipeline, `/ingest`, `/chat`, Qdrant keep-alive workflow
+- [x] A: rate limiting, commit-pinned source links
+- [ ] B: agent with tools
+- [ ] C: BullMQ + Redis job queue. Also test a large repo: Express makes about 1,369 chunks,
+      and the biggest full ingestion so far is 57
+- [ ] D: database for repos, chat sessions and messages (PostgreSQL + Prisma recommended, not decided)
+- [ ] E: frontend in Next.js (App Router) + TypeScript
+- [ ] F: Docker, docker-compose, CI
+- [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
+- [ ] H: evaluation (precision@k, latency) and README with architecture diagram
+ 
+### Phase B design
+- Done: `listRepoFiles(repoId)` in `vectorstore.service.js`, the data source for `list_files`.
+- New `agent.service.js`; `chat.service.js` keeps retrieval and the relevance gate, then calls it.
+- Read-only tools: `search_code(query)`, `list_files(prefix)`, `read_file(path, start_line, end_line)`.
+- `read_file` only accepts indexed paths and reads from GitHub at the indexed commit SHA.
+- At most 5 model calls per question. Tools are off on the last call, so it must answer.
+- Excerpts and tool results share one numbered source list, so `[n]` always matches `sources`.
+- Send the model's function-call turn back unchanged, because it carries thought signatures.
+- Return `toolCalls` in the response. Simple questions should need no tool calls.
+- Open question: the 0.58 gate may reject broad questions before the agent can use its tools.
+ 
+### Phase E notes
+- Delete the placeholder `frontend/` folder and generate a new Next.js app.
+- Express stays the backend and stays in JavaScript for now.
+- The browser calls Express directly, so rate limiting sees real client IPs.
+ 
+## Known documentation gaps
+`README.md` and `docs/` still mention MongoDB, React + Vite, BullMQ and function-level chunking
+as if they were built. The app indexes these files, so correct them as phases are finished.
+ 
