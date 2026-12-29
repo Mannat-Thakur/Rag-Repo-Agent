@@ -13,11 +13,11 @@ const MAX_CHUNKS = 3000;
 export function parseRepoUrl(repoUrl) {
   const match = GITHUB_URL_PATTERN.exec(String(repoUrl).trim());
   if (!match) {
-    throw new Error('Only public https://github.com/<owner>/<repo> URLs are supported');
+    throw new IngestError('Only public https://github.com/<owner>/<repo> URLs are supported');
   }
   const [, owner, repo] = match;
   if (/^\.+$/.test(owner) || /^\.+$/.test(repo)) {
-    throw new Error('Invalid repository name');
+    throw new IngestError('Invalid repository name');
   }
   return {
     repoId: `${owner}/${repo}`.toLowerCase(),
@@ -40,10 +40,10 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
     onProgress('filtering');
     const files = await listRelevantFiles(localPath);
     if (files.length === 0) {
-      throw new Error('No ingestible files found in this repository');
+      throw new IngestError('No ingestible files found in this repository');
     }
     if (files.length > MAX_FILES) {
-      throw new Error(`Repository too large: ${files.length} files (limit ${MAX_FILES})`);
+      throw new IngestError(`Repository too large: ${files.length} files (limit ${MAX_FILES})`);
     }
 
     onProgress('chunking');
@@ -51,7 +51,7 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
         for (const file of files) chunks.push(...(await chunkFile(file)));
     for (const chunk of chunks) chunk.metadata.commitSha = commitSha;
     if (chunks.length > MAX_CHUNKS) {
-      throw new Error(`Repository too large: ${chunks.length} chunks (limit ${MAX_CHUNKS})`);
+      throw new IngestError(`Repository too large: ${chunks.length} chunks (limit ${MAX_CHUNKS})`);
     }
 
     onProgress('embedding');
