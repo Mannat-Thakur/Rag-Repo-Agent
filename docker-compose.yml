@@ -1,0 +1,23 @@
+# Local services for development. Start: docker compose up -d --wait
+services:
+  redis:
+    image: redis:8.12.2-alpine # pinned, so everyone runs the same version
+    command:
+      - redis-server
+      - --appendonly # AOF: log every write to disk, so jobs survive a restart
+      - "yes"
+      - --maxmemory-policy # BullMQ needs this: never delete data to free memory
+      - noeviction
+    ports:
+      - "127.0.0.1:6379:6379" # only this computer can connect; there is no password
+    volumes:
+      - redis-data:/data # outlives the container
+    healthcheck:
+      # check for PONG: Redis also replies, with an error, while still loading data
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:

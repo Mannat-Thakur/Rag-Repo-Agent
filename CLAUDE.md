@@ -27,9 +27,18 @@ node scripts/test-agent-tools.mjs # one Gemini embedding call
 node scripts/test-agent-loop.mjs # fake model, no Gemini calls
 node --experimental-test-module-mocks scripts/test-chat-errors.mjs # fake Gemini server, no quota
 node scripts/test-embed-pacing.mjs # fake clock, no Gemini calls
+node scripts/test-redis.mjs      # restarts the Redis container, no Gemini calls
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
+Redis runs in Docker. Run these from the repo root, with Docker Desktop running:
+
+```bash
+docker compose up -d --wait      # start Redis and wait until it is healthy
+docker compose ps                # check its status
+docker compose down              # stop it, keep the data. Adding -v deletes the data
+```
+
 There is no automated test suite yet, only the scripts in `backend/scripts/`.
  
 ## Architecture
@@ -67,7 +76,8 @@ Both are done:
 - [x] A: rate limiting, commit-pinned source links
 - [x] B: agent with tools
 - [ ] C: BullMQ + Redis job queue. Also test a large repo: Express makes about 1,369 chunks,
-      and the biggest full ingestion so far is 87
+      and the biggest full ingestion so far is 159.
+      Step 1 done: Redis in `docker-compose.yml`, `REDIS_URL` in `env.js`. Nothing uses it yet
 - [ ] D: database for repos, chat sessions and messages (PostgreSQL + Prisma recommended, not decided)
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI

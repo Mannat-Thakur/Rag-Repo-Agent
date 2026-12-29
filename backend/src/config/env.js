@@ -19,5 +19,7 @@ export const config = {
   embedChunksPerMinute: positiveInteger("EMBED_CHUNKS_PER_MINUTE", 80),
   qdrantUrl: process.env.QDRANT_URL || "http://localhost:6333",
   qdrantApiKey: process.env.QDRANT_API_KEY,
+  // 127.0.0.1, not localhost: Docker only opens the port on that address.
+  redisUrl: process.env.REDIS_URL || "redis://127.0.0.1:6379",
   mongodbUri: process.env.MONGODB_URI,
 };
