@@ -22,12 +22,13 @@ behind it.
 ## Tech stack
 
 - **Backend:** Node.js, Express 5, JavaScript (ES modules)
+- **Job queue:** BullMQ + Redis
 - **Vector database:** Qdrant Cloud
 - **Embeddings and answers:** Google Gemini
 
 ## Run it locally
 
-You need Node.js, Git, a Qdrant database and a Gemini API key.
+You need Node.js, Git, Docker (for Redis), a Qdrant database and a Gemini API key.
 
 Create `backend/.env`:
 
@@ -38,12 +39,20 @@ QDRANT_URL=your-qdrant-url
 QDRANT_API_KEY=your-key
 ```
 
-Then start the server on port 5000:
+Start Redis from the repo root, then the API server on port 5000:
 
 ```bash
+docker compose up -d --wait
 cd backend
 npm install
 npm run dev
+```
+
+In a second terminal, start the worker that does the ingestion:
+
+```bash
+cd backend
+npm run worker
 ```
 
 ## API
@@ -58,15 +67,14 @@ npm run dev
 ## Current limits
 
 - Public GitHub repos only, up to 500 files and 3,000 chunks. Files over 200 KB are skipped.
-- Ingestion jobs are kept in memory, so their status is lost when the server restarts.
+- One repo is ingested at a time. Others wait in the queue.
 - Each question is answered on its own. Chat history is not stored.
 
 ## Planned
 
 None of these are built yet:
 
-- **BullMQ + Redis:** a job queue, so ingestion jobs survive a restart
 - **PostgreSQL:** stored repos, chat sessions and messages
 - **Next.js:** the user interface
-- **Docker:** containers for running and deploying the app
+- **Docker:** containers for the app itself (today only Redis runs in Docker)
 - **Evaluation:** retrieval quality and latency ([docs/evaluation.md](docs/evaluation.md))

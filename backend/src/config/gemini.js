@@ -13,6 +13,14 @@ export const GEMINI_BUSY_MESSAGE =
 
 const BUSY_STATUSES = new Set([429, 503, 504]);
 
+// True when repeating the request cannot help: a daily quota is used up, or the
+// request itself is wrong (any 4xx except 429).
+export function isPermanentGeminiError(err) {
+  if (!(err instanceof ApiError)) return false;
+  if (err.status === 429) return err.message.includes('PerDay');
+  return err.status < 500;
+}
+
 // True when Gemini is overloaded, out of quota or too slow. Checks for Gemini's
 // own error class, because Qdrant errors can carry a status number too.
 export function isGeminiBusy(err) {

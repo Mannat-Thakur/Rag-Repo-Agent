@@ -5,17 +5,19 @@ This page describes what is built. Everything else is under [Planned](#planned).
 ## Overview
 
 ```text
-POST /ingest -> clone -> filter files -> chunk -> embed -> store in Qdrant
+POST /ingest -> job queue in Redis -> worker
+worker       -> clone -> filter files -> chunk -> embed -> store in Qdrant
 POST /chat   -> embed question -> search Qdrant -> relevance gate -> agent -> cited answer
 ```
 
-The backend is one Express 5 app. The code for each step is in
-`backend/src/services/`.
+The backend has two processes: an Express 5 API and an ingestion worker. The
+code for each step is in `backend/src/services/`.
 
 ## Ingestion
 
-`POST /ingest` checks the URL, returns a job ID and continues in the background.
-`GET /ingest/:jobId` reports progress. Jobs are kept in memory.
+`POST /ingest` checks the URL, adds a job to a BullMQ queue in Redis and returns
+the job ID. `GET /ingest/:jobId` reports progress. The worker (`src/worker.js`)
+takes one job at a time:
 
 1. **Clone** (`github.service.js`): a shallow clone, which fetches only the latest
    commit. The commit SHA is saved with every chunk.
@@ -28,6 +30,16 @@ The backend is one Express 5 app. The code for each step is in
 5. **Store** (`vectorstore.service.js`): one Qdrant collection for all repos. Each
    chunk is stored with its `repoId`, path, line numbers and commit SHA. Ingesting
    a repo again replaces its old chunks.
+
+How the queue behaves:
+
+- **Duplicates:** a repo that is already queued or running returns the existing job.
+- **Retries:** temporary failures are tried up to 3 times. Problems a retry cannot
+  fix, such as a missing repo, fail at once.
+- **Crashes:** jobs are stored in Redis. If the worker stops during a job, the job
+  starts again on the next worker.
+- **Redis down:** the API answers 503 quickly instead of waiting.
+- **Cleanup:** completed jobs are kept for a day and failed ones for a week.
 
 ## Answering questions
 
@@ -57,6 +69,10 @@ Every excerpt the model sees gets a number. The answer cites it as `[n]`, and
 - **Links point to a commit, not a branch.** The lines stay correct when the repo changes.
 - **One collection, filtered by `repoId`.** Every search includes the filter, so
   answers cannot mix repos.
+- **Ingestion runs in its own process.** It can take many minutes, and it cannot
+  slow down or crash the API.
+- **One ingestion at a time.** All ingestions share one embedding quota, so running
+  two together would not be faster.
 - **The gate is only a first filter.** It stops clearly unrelated questions cheaply.
   An unrelated question can still pass it, and then the agent declines to answer.
 - **The agent has a fixed limit.** Without one, a single question could use an
@@ -77,8 +93,7 @@ Repo content, user input and the model's tool arguments are all untrusted.
 
 None of these are built yet:
 
-- **BullMQ + Redis:** replaces the in-memory job store
 - **PostgreSQL:** repos, chat sessions and messages
 - **Next.js:** the frontend, which will call this API
-- **Docker:** containers for running and deploying the app
+- **Docker:** containers for the app itself (today only Redis runs in Docker)
 - **Evaluation:** retrieval quality and latency, see [evaluation.md](evaluation.md)

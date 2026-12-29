@@ -1,8 +1,17 @@
+import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.js';
 import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.js';
 import { chunkFile } from './chunking.service.js';
 import { embedDocuments } from './embedding.service.js';
 import { ensureCollection, deleteRepoVectors, upsertChunks } from './vectorstore.service.js';
 export class IngestError extends Error {}
+
+// The message a user may see when ingestion fails; anything unexpected stays generic.
+export function ingestErrorMessage(err) {
+  if (err instanceof IngestError) return err.message;
+  if (isGeminiBusy(err)) return GEMINI_BUSY_MESSAGE;
+  return 'Ingestion failed due to an internal error';
+}
+
 const GITHUB_URL_PATTERN =
   /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
 const MAX_FILES = 500;
@@ -34,7 +43,15 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
 
   try {
     onProgress('cloning');
-        localPath = await cloneRepo(cloneUrl);
+    try {
+      localPath = await cloneRepo(cloneUrl);
+    } catch (err) {
+      // GitHub answers the same way for missing and private repos
+      if (/repository.* not found|could not read Username/i.test(err.message)) {
+        throw new IngestError('Repository not found. Only public repositories are supported');
+      }
+      throw err;
+    }
     const commitSha = await getHeadSha(localPath);
 
     onProgress('filtering');

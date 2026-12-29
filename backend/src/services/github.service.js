@@ -4,6 +4,12 @@ import fs from "fs/promises";
 import path from "path";
 import { config } from "../config/env.js";
 
+// Git must fail instead of asking for a password when a repo is missing or
+// private. Nobody can answer the question, and it would block every later job.
+process.env.GIT_TERMINAL_PROMPT = "0";
+process.env.GCM_INTERACTIVE = "never";
+const CLONE_SILENCE_LIMIT_MS = 5 * 60 * 1000; // stop a clone that shows no activity
+
 // Extensions we consider meaningful for a code/docs RAG system.
 // Images, binaries, fonts etc. would waste embedding calls for zero retrieval value.
 const ALLOWED_EXTENSIONS = new Set([
@@ -74,8 +80,13 @@ export async function cloneRepo(repoUrl) {
 
   await fs.mkdir(targetDir, { recursive: true });
 
-  const git = simpleGit();
-  await git.clone(repoUrl, targetDir, ["--depth", "1"]);
+  try {
+    const git = simpleGit({ timeout: { block: CLONE_SILENCE_LIMIT_MS } });
+    await git.clone(repoUrl, targetDir, ["--depth", "1"]);
+  } catch (err) {
+    await cleanupClone(targetDir);
+    throw err;
+  }
 
   return targetDir;
 }

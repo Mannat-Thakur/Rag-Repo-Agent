@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
+    "worker": "node src/worker.js",
+    "worker:dev": "nodemon --signal SIGTERM src/worker.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -15,6 +17,7 @@
   "dependencies": {
     "@google/genai": "^3.1.0",
     "@qdrant/js-client-rest": "^1.20.0",
+    "bullmq": "^6.9.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",

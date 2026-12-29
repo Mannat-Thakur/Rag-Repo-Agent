@@ -19,7 +19,9 @@ This is a portfolio project, so the owner must be able to explain every part in 
  
 ```bash
 cd backend
-npm run dev                      # server on port 5000
+npm run dev                      # API server on port 5000
+npm run worker                   # ingestion worker, needed for /ingest. Use a second terminal
+npm run worker:dev               # same, but restarts when the code changes
 node scripts/test-chunking.mjs   # no Gemini calls
 node scripts/test-ingest.mjs     # real pipeline, uses Gemini quota
 node scripts/test-chat.mjs       # uses Gemini quota
@@ -28,6 +30,7 @@ node scripts/test-agent-loop.mjs # fake model, no Gemini calls
 node --experimental-test-module-mocks scripts/test-chat-errors.mjs # fake Gemini server, no quota
 node scripts/test-embed-pacing.mjs # fake clock, no Gemini calls
 node scripts/test-redis.mjs      # restarts the Redis container, no Gemini calls
+node scripts/test-ingest-queue.mjs # real Redis, fake ingestion, no Gemini calls
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
@@ -46,14 +49,17 @@ Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
 - `github.service.js`: shallow clone, file filtering, cleanup, commit SHA
 - `chunking.service.js`: line-based chunks (max 700 chars) with exact line numbers
 - `embedding.service.js`: `gemini-embedding-001`, 3072 dimensions, batches of up to 50. Ingestion embeds at
-  most `EMBED_CHUNKS_PER_MINUTE` chunks (default 80) in any 60 seconds, shared by all ingestions in
-  the server. Chat questions skip that queue
+  most `EMBED_CHUNKS_PER_MINUTE` chunks (default 80) in any 60 seconds. Chat questions skip that
+  queue
 - `vectorstore.service.js`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
 - `ingest.service.js`: validate URL, clone, filter, chunk, embed, delete old data, store
-- `jobstore.service.js`: in-memory jobs, to be replaced in Phase C
+- `ingest-queue.service.js`: BullMQ queue, used by the API to add jobs and read their status
 - `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, hand the rest to the agent
 - `agent.service.js`: the agent loop, numbered sources and the final answer with citations
 - `agent-tools.service.js`: the agent's read-only tools
+
+Two processes share Redis: the API (`src/app.js`) only adds ingestion jobs, and the worker
+(`src/worker.js`, `src/workers/ingest.worker.js`) runs them.
  
 Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`, `GET /health`.
 The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
@@ -77,7 +83,8 @@ Both are done:
 - [x] B: agent with tools
 - [ ] C: BullMQ + Redis job queue. Also test a large repo: Express makes about 1,369 chunks,
       and the biggest full ingestion so far is 159.
-      Step 1 done: Redis in `docker-compose.yml`, `REDIS_URL` in `env.js`. Nothing uses it yet
+      Step 1 done: Redis in `docker-compose.yml`, `REDIS_URL` in `env.js`.
+      Step 2 done: BullMQ queue and a separate worker. Still to do: the large repo test
 - [ ] D: database for repos, chat sessions and messages (PostgreSQL + Prisma recommended, not decided)
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI
@@ -104,10 +111,22 @@ Both are done:
   quota" message. A failed ingestion job shows the same message.
 - Embedding free tier: 100 requests a minute, and each chunk seems to count as one. On a 429,
   ingestion waits as long as Gemini asks (up to 2 minutes, 5 attempts per batch), but gives up at
-  once on a daily limit. Scripts and the server do not share the limit, so don't ingest in both.
+  once on a daily limit. Scripts and the worker do not share the limit, so don't ingest in both.
 - Gemini free tier, seen in testing: 5 chat calls per minute and 20 per day for the configured
   model. One question can use 5, so this limits testing and any public demo.
  
+### Phase C design
+- One job at a time across all workers (BullMQ global concurrency), because of the embedding quota.
+- A repo that is already queued or running returns the existing job. BullMQ deduplicates by `repoId`.
+- 3 attempts per job, waiting 30s, then 60s. No retry for an `IngestError`, a daily quota or a
+  rejected request.
+- The worker marks messages that are safe for users. The API replaces any unmarked error, such as
+  BullMQ's own, with the generic message.
+- If Redis is down, both `/ingest` endpoints answer 503 within about 4 seconds.
+- Completed jobs are deleted after 1 day and failed ones after 7, when a later job finishes.
+- On Ctrl+C or SIGTERM the worker finishes its job, for up to 25 seconds. An unfinished job runs
+  again from the start on the next worker, usually after 30 to 60 seconds.
+
 ### Phase E notes
 - Delete the placeholder `frontend/` folder and generate a new Next.js app.
 - Express stays the backend and stays in JavaScript for now.

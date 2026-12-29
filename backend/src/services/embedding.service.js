@@ -1,5 +1,5 @@
 import { ApiError } from '@google/genai';
-import { ai } from '../config/gemini.js';
+import { ai, isPermanentGeminiError } from '../config/gemini.js';
 import { config } from '../config/env.js';
 
 const EMBEDDING_MODEL = 'gemini-embedding-001';
@@ -29,15 +29,13 @@ const isQuotaError = (err) => err instanceof ApiError && err.status === 429;
 
 // How long to wait before trying a batch again, or null to give up.
 function retryWaitMs(err, attempt) {
+  if (isPermanentGeminiError(err)) return null;
   if (isQuotaError(err)) {
-    if (err.message.includes('PerDay')) return null; // waiting minutes will not help
     // Gemini says how long to wait, e.g. "retryDelay":"58s". Add 1s, as it may be rounded down.
     const asked = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(err.message);
     const waitMs = asked ? Math.ceil(Number(asked[1]) * 1000) + 1000 : DEFAULT_QUOTA_WAIT_MS;
     return waitMs <= MAX_WAIT_MS ? waitMs : null;
   }
-  // other 4xx errors are our own mistake, so repeating the request cannot fix them
-  if (err instanceof ApiError && err.status < 500) return null;
   return 1000 * 2 ** (attempt - 1); // 1s, 2s, 4s, 8s
 }
 

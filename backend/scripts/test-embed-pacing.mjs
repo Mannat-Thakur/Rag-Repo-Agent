@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { ApiError } from '@google/genai';
 import { GEMINI_BUSY_MESSAGE } from '../src/config/gemini.js';
-import { ingestErrorMessage } from '../src/controllers/ingest.controller.js';
+import { ingestErrorMessage } from '../src/services/ingest.service.js';
 import { createEmbedder } from '../src/services/embedding.service.js';
 
 const chunks = (n, name = 'chunk') => Array.from({ length: n }, (_, i) => `${name}-${i}`);

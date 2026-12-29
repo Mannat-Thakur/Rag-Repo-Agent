@@ -21,5 +21,7 @@ export const config = {
   qdrantApiKey: process.env.QDRANT_API_KEY,
   // 127.0.0.1, not localhost: Docker only opens the port on that address.
   redisUrl: process.env.REDIS_URL || "redis://127.0.0.1:6379",
+  ingestQueueName: process.env.INGEST_QUEUE_NAME || "ingest",
+  ingestRetryDelayMs: positiveInteger("INGEST_RETRY_DELAY_MS", 30000),
   mongodbUri: process.env.MONGODB_URI,
 };
