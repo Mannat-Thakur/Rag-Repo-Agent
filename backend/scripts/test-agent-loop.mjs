@@ -105,4 +105,18 @@ console.warn = realWarn;
 assert.match(r.answer, /could not finish/);
 console.log('ok: an empty model reply gives a clear message');
 
+// 8) citations always get one number per bracket, but code is left alone
+const citations = [
+  ['Uses A [1, 7].', 'Uses A [1][7].'],
+  ['Uses A [1,2, 3] and B [4].', 'Uses A [1][2][3] and B [4].'],
+  ['Uses A [8], [12].', 'Uses A [8][12].'],
+  ['Already fine [1][7].', 'Already fine [1][7].'],
+  ['Call `f([1, 7])` [1, 2].', 'Call `f([1, 7])` [1][2].'],
+  ['```js\nconst a = [1, 7];\n```\nSee [1, 2].', '```js\nconst a = [1, 7];\n```\nSee [1][2].'],
+];
+for (const [text, expected] of citations) {
+  assert.equal((await run(() => say(text))).answer, expected);
+}
+console.log('ok: citations look like [1][7], and arrays in code are unchanged');
+
 console.log('\nAll checks passed');
