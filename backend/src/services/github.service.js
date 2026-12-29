@@ -1,4 +1,4 @@
-import simpleGit from "simple-git";
+import { simpleGit } from "simple-git";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
