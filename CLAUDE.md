@@ -23,6 +23,7 @@ npm run dev                      # server on port 5000
 node scripts/test-chunking.mjs   # no Gemini calls
 node scripts/test-ingest.mjs     # real pipeline, uses Gemini quota
 node scripts/test-chat.mjs       # uses Gemini quota
+node scripts/test-agent-tools.mjs # one Gemini embedding call
 ```
  
 There is no automated test suite yet, only the scripts in `backend/scripts/`.
@@ -35,6 +36,7 @@ Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
 - `vectorstore.service.js`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
 - `ingest.service.js`: validate URL, clone, filter, chunk, embed, delete old data, store
 - `jobstore.service.js`: in-memory jobs, to be replaced in Phase C
+- `agent-tools.service.js`: the agent's read-only tools, not connected to `/chat` yet
 - `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, answer with citations
  
 Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`, `GET /health`.
@@ -58,7 +60,7 @@ Both are done:
 - [x] A: rate limiting, commit-pinned source links
 - [ ] B: agent with tools
 - [ ] C: BullMQ + Redis job queue. Also test a large repo: Express makes about 1,369 chunks,
-      and the biggest full ingestion so far is 57
+      and the biggest full ingestion so far is 87
 - [ ] D: database for repos, chat sessions and messages (PostgreSQL + Prisma recommended, not decided)
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI
@@ -66,7 +68,8 @@ Both are done:
 - [ ] H: evaluation (precision@k, latency) and README with architecture diagram
  
 ### Phase B design
-- Done: `listRepoFiles(repoId)` in `vectorstore.service.js`, the data source for `list_files`.
+- Done: the three tools, in `agent-tools.service.js`. `createAgentTools(repoId)` fixes the repo and
+  returns `runTool(name, args)`. Next: the loop in `agent.service.js`.
 - New `agent.service.js`; `chat.service.js` keeps retrieval and the relevance gate, then calls it.
 - Read-only tools: `search_code(query)`, `list_files(prefix)`, `read_file(path, start_line, end_line)`.
 - `read_file` only accepts indexed paths and reads from GitHub at the indexed commit SHA.
