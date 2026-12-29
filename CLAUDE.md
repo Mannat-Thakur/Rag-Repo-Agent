@@ -25,6 +25,7 @@ node scripts/test-ingest.mjs     # real pipeline, uses Gemini quota
 node scripts/test-chat.mjs       # uses Gemini quota
 node scripts/test-agent-tools.mjs # one Gemini embedding call
 node scripts/test-agent-loop.mjs # fake model, no Gemini calls
+node --experimental-test-module-mocks scripts/test-chat-errors.mjs # fake Gemini server, no quota
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
@@ -61,7 +62,7 @@ Both are done:
 ## Roadmap
 - [x] Ingestion pipeline, `/ingest`, `/chat`, Qdrant keep-alive workflow
 - [x] A: rate limiting, commit-pinned source links
-- [ ] B: agent with tools
+- [x] B: agent with tools
 - [ ] C: BullMQ + Redis job queue. Also test a large repo: Express makes about 1,369 chunks,
       and the biggest full ingestion so far is 87
 - [ ] D: database for repos, chat sessions and messages (PostgreSQL + Prisma recommended, not decided)
@@ -82,9 +83,12 @@ Both are done:
 - Excerpts and tool results share one numbered source list, so `[n]` always matches `sources`.
 - Send the model's function-call turn back unchanged, because it carries thought signatures.
 - Return `toolCalls` in the response. Simple questions should need no tool calls.
-- Open question: the 0.58 gate. "What does this project do?" scored 0.71, so it passes. "What is the
-  capital of France?" scored 0.59 and passes too, because `test-chat.mjs` contains that question and
-  is now indexed. The agent still declined to answer it.
+- Decided: keep the 0.58 gate. It is only a cheap first filter, not the final judge. An unrelated
+  question can pass it (seen at 0.59), and then the agent declines to answer.
+- Citations always look like `[1][7]`. The prompt asks for it and `agent.service.js` enforces it,
+  leaving code untouched.
+- When Gemini returns 429, 503 or 504, or times out, `/chat` answers 503 with a "busy or out of
+  quota" message.
 - Gemini free tier, seen in testing: 5 chat calls per minute and 20 per day for the configured
   model. One question can use 5, so this limits testing and any public demo.
  
@@ -94,6 +98,6 @@ Both are done:
 - The browser calls Express directly, so rate limiting sees real client IPs.
  
 ## Known documentation gaps
-`README.md` and `docs/` still mention MongoDB, React + Vite, BullMQ and function-level chunking
-as if they were built. The app indexes these files, so correct them as phases are finished.
+None known. `README.md` and `docs/architecture.md` describe only what is built and list the rest
+under "Planned". The app indexes these files, so update them as phases are finished.
  
