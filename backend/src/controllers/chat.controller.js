@@ -1,4 +1,4 @@
-import { isGeminiBusy } from '../config/gemini.js';
+import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.js';
 import { answerQuestion, ChatError } from '../services/chat.service.js';
 
 const REPO_ID_PATTERN = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
@@ -26,9 +26,7 @@ export async function chat(req, res) {
     }
     console.error('Chat failed:', err);
     if (isGeminiBusy(err)) {
-      return res
-        .status(503)
-        .json({ error: 'The AI service is busy or out of quota. Please try again later.' });
+      return res.status(503).json({ error: GEMINI_BUSY_MESSAGE });
     }
     res.status(500).json({ error: 'Something went wrong while answering. Please try again.' });
   }

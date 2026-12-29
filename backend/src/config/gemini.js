@@ -8,6 +8,9 @@ if (!config.geminiApiKey) {
 // One shared client for embeddings and generation.
 export const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
 
+export const GEMINI_BUSY_MESSAGE =
+  'The AI service is busy or out of quota. Please try again later.';
+
 const BUSY_STATUSES = new Set([429, 503, 504]);
 
 // True when Gemini is overloaded, out of quota or too slow. Checks for Gemini's

@@ -26,6 +26,7 @@ node scripts/test-chat.mjs       # uses Gemini quota
 node scripts/test-agent-tools.mjs # one Gemini embedding call
 node scripts/test-agent-loop.mjs # fake model, no Gemini calls
 node --experimental-test-module-mocks scripts/test-chat-errors.mjs # fake Gemini server, no quota
+node scripts/test-embed-pacing.mjs # fake clock, no Gemini calls
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
@@ -35,7 +36,9 @@ There is no automated test suite yet, only the scripts in `backend/scripts/`.
 Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
 - `github.service.js`: shallow clone, file filtering, cleanup, commit SHA
 - `chunking.service.js`: line-based chunks (max 700 chars) with exact line numbers
-- `embedding.service.js`: `gemini-embedding-001`, 3072 dimensions, batches of 50
+- `embedding.service.js`: `gemini-embedding-001`, 3072 dimensions, batches of up to 50. Ingestion embeds at
+  most `EMBED_CHUNKS_PER_MINUTE` chunks (default 80) in any 60 seconds, shared by all ingestions in
+  the server. Chat questions skip that queue
 - `vectorstore.service.js`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
 - `ingest.service.js`: validate URL, clone, filter, chunk, embed, delete old data, store
 - `jobstore.service.js`: in-memory jobs, to be replaced in Phase C
@@ -88,7 +91,10 @@ Both are done:
 - Citations always look like `[1][7]`. The prompt asks for it and `agent.service.js` enforces it,
   leaving code untouched.
 - When Gemini returns 429, 503 or 504, or times out, `/chat` answers 503 with a "busy or out of
-  quota" message.
+  quota" message. A failed ingestion job shows the same message.
+- Embedding free tier: 100 requests a minute, and each chunk seems to count as one. On a 429,
+  ingestion waits as long as Gemini asks (up to 2 minutes, 5 attempts per batch), but gives up at
+  once on a daily limit. Scripts and the server do not share the limit, so don't ingest in both.
 - Gemini free tier, seen in testing: 5 chat calls per minute and 20 per day for the configured
   model. One question can use 5, so this limits testing and any public demo.
  

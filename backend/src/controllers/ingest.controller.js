@@ -1,5 +1,13 @@
+import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.js';
 import { ingestRepo, parseRepoUrl, IngestError } from '../services/ingest.service.js';
 import { createJob, getJob, updateJob } from '../services/jobstore.service.js';
+
+// The message a user may see when ingestion fails; anything unexpected stays generic.
+export function ingestErrorMessage(err) {
+  if (err instanceof IngestError) return err.message;
+  if (isGeminiBusy(err)) return GEMINI_BUSY_MESSAGE;
+  return 'Ingestion failed due to an internal error';
+}
 
 export function startIngest(req, res) {
   const { repoUrl } = req.body ?? {};
@@ -20,9 +28,7 @@ export function startIngest(req, res) {
     .then((result) => updateJob(job.id, { status: 'completed', stage: 'done', result }))
     .catch((err) => {
       console.error(`Ingestion failed for job ${job.id}:`, err);
-      const message =
-        err instanceof IngestError ? err.message : 'Ingestion failed due to an internal error';
-      updateJob(job.id, { status: 'failed', error: message });
+      updateJob(job.id, { status: 'failed', error: ingestErrorMessage(err) });
     });
 }
 
