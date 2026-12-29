@@ -96,6 +96,9 @@ export async function listRelevantFiles(rootDir) {
         continue;
       }
 
+      // Skip symlinks: a malicious repo could point one at our .env.
+      if (!entry.isFile()) continue;
+
       if (IGNORED_FILE_NAMES.has(entry.name)) continue;
 
       const ext = path.extname(entry.name).toLowerCase();
