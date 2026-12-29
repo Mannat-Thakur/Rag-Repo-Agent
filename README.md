@@ -1,42 +1,72 @@
 # RAG Repo Agent
 
-Chat with any public GitHub repository. Paste a repo URL, and ask questions
-about its code, docs, and architecture — answers are grounded in the actual
-repo content, with citations back to the exact file and line.
+Ask questions about any public GitHub repository. Answers come only from that
+repo's content, with links to the exact lines that were used.
 
-Unlike a static-dataset RAG demo, this system ingests **any** repository on
-demand: cloning it, chunking its code and docs in a structure-aware way
-(not naive fixed-size splitting), embedding those chunks, and retrieving
-the most relevant ones at query time to ground the LLM's answer.
+The backend works today as a JSON API. There is no user interface yet.
 
-## Why this exists
+## How it works
 
-Most RAG demos answer questions over one fixed dataset. This project treats
-repo ingestion as a first-class, dynamic pipeline — solving problems like:
-code-aware chunking (splitting by function/class instead of arbitrary
-character counts), multi-tenant vector storage (many users, many repos,
-no cross-contamination), and background job processing for ingestion,
-which can take anywhere from seconds to minutes depending on repo size.
+1. **Ingest:** send a GitHub URL. The backend clones the repo, splits its code and
+   docs into small chunks, embeds them and stores them in a vector database.
+2. **Retrieve:** a question is matched against that repo's chunks by meaning.
+3. **Answer:** an agent reads the best matches. If they are not enough, it can
+   search again, list files or read exact lines, then it answers with citations.
 
-## Architecture
+Each citation links to the commit that was indexed, so the lines still match
+after the repo changes.
 
-See [`docs/architecture.md`](docs/architecture.md) for the full design,
-including the ingestion pipeline, chunking strategy, and agent tool-use
-loop.
+See [docs/architecture.md](docs/architecture.md) for the design and the reasons
+behind it.
 
-## Status
+## Tech stack
 
-🚧 Actively being built. Ingestion pipeline in progress.
+- **Backend:** Node.js, Express 5, JavaScript (ES modules)
+- **Vector database:** Qdrant Cloud
+- **Embeddings and answers:** Google Gemini
 
-## Tech Stack
+## Run it locally
 
-- **Backend:** Node.js, Express, BullMQ + Redis (background ingestion jobs)
-- **Vector store:** Qdrant
-- **Embeddings & generation:** Gemini
-- **Database:** MongoDB (repo metadata, chat history)
-- **Frontend:** React + Vite
-- **Infra:** Docker, Docker Compose
+You need Node.js, Git, a Qdrant database and a Gemini API key.
 
-## Local development
+Create `backend/.env`:
 
-Setup instructions will be added once the backend skeleton is running.
+```bash
+GEMINI_API_KEY=your-key
+GEMINI_CHAT_MODEL=a-gemini-chat-model
+QDRANT_URL=your-qdrant-url
+QDRANT_API_KEY=your-key
+```
+
+Then start the server on port 5000:
+
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+## API
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /ingest` | Start indexing a repo. Body: `{ "repoUrl": "https://github.com/owner/repo" }`. Returns a `jobId`. |
+| `GET /ingest/:jobId` | Check progress. |
+| `POST /chat` | Ask a question. Body: `{ "repoId": "owner/repo", "question": "..." }`. Returns `answer`, `sources` and `toolCalls`. |
+| `GET /health` | Check that the server is running. |
+
+## Current limits
+
+- Public GitHub repos only, up to 500 files and 3,000 chunks. Files over 200 KB are skipped.
+- Ingestion jobs are kept in memory, so their status is lost when the server restarts.
+- Each question is answered on its own. Chat history is not stored.
+
+## Planned
+
+None of these are built yet:
+
+- **BullMQ + Redis:** a job queue, so ingestion jobs survive a restart
+- **PostgreSQL:** stored repos, chat sessions and messages
+- **Next.js:** the user interface
+- **Docker:** containers for running and deploying the app
+- **Evaluation:** retrieval quality and latency ([docs/evaluation.md](docs/evaluation.md))

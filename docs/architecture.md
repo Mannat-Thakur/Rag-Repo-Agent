@@ -1,42 +1,84 @@
 # Architecture
 
+This page describes what is built. Everything else is under [Planned](#planned).
+
 ## Overview
 
-_(Diagram to be added once ingestion + retrieval flow is implemented.)_
+```text
+POST /ingest -> clone -> filter files -> chunk -> embed -> store in Qdrant
+POST /chat   -> embed question -> search Qdrant -> relevance gate -> agent -> cited answer
+```
 
-## Components
+The backend is one Express 5 app. The code for each step is in
+`backend/src/services/`.
 
-### 1. Repo Ingestion Service
-_Status: not yet implemented._
-Fetches a GitHub repo's content, filters out non-meaningful files
-(binaries, lockfiles, `node_modules`), and prepares raw text for chunking.
+## Ingestion
 
-### 2. Chunking Layer
-_Status: not yet implemented._
-Splits markdown/docs by structure (headers, paragraphs). Splits code by
-function/class boundaries rather than fixed character counts, to avoid
-cutting logical units in half.
+`POST /ingest` checks the URL, returns a job ID and continues in the background.
+`GET /ingest/:jobId` reports progress. Jobs are kept in memory.
 
-### 3. Embedding + Vector Store
-_Status: not yet implemented._
-Each chunk is embedded and stored in Qdrant with metadata
-(`repo_url`, `file_path`, `line_start`, `line_end`) for citation and
-per-repo scoping.
+1. **Clone** (`github.service.js`): a shallow clone, which fetches only the latest
+   commit. The commit SHA is saved with every chunk.
+2. **Filter** (`github.service.js`): keeps code, docs and config files. It skips
+   symlinks, lockfiles, folders such as `node_modules`, and files over 200 KB.
+3. **Chunk** (`chunking.service.js`): splits files by lines into chunks of up to
+   700 characters, preferring to cut at blank lines. A small overlap keeps context
+   between chunks. Chunking does not parse functions or classes.
+4. **Embed** (`embedding.service.js`): `gemini-embedding-001`, 3,072 dimensions.
+5. **Store** (`vectorstore.service.js`): one Qdrant collection for all repos. Each
+   chunk is stored with its `repoId`, path, line numbers and commit SHA. Ingesting
+   a repo again replaces its old chunks.
 
-### 4. Retrieval + Agent Layer
-_Status: not yet implemented._
-Retrieves top-k relevant chunks for a query, and gives the LLM at least
-one callable tool (e.g. fetch full file, list repo structure) so it can
-pull more context when retrieval alone isn't enough.
+## Answering questions
+
+1. **Retrieve** (`chat.service.js`): finds the 6 chunks closest to the question,
+   within one repo.
+2. **Relevance gate** (`chat.service.js`): drops chunks scoring under 0.58. If none
+   are left, it says so without calling the chat model.
+3. **Agent loop** (`agent.service.js`): the model answers, or asks for a tool. The
+   backend runs the tool and calls the model again, at most 5 times per question.
+   Tools are off on the last call, so it has to answer.
+
+The agent has three read-only tools (`agent-tools.service.js`):
+
+| Tool | What it does |
+|---|---|
+| `search_code` | Searches the repo again by meaning |
+| `list_files` | Lists indexed file paths |
+| `read_file` | Reads exact lines of one indexed file from GitHub, at the indexed commit |
+
+Every excerpt the model sees gets a number. The answer cites it as `[n]`, and
+`sources` links that number to the exact lines on GitHub.
 
 ## Design decisions
 
-_(This section will document each non-obvious choice as we make it —
-e.g. why Qdrant over Pinecone, chunk size/overlap chosen, why BullMQ for
-ingestion jobs. Filling this in as we go, not after the fact, so the
-reasoning stays accurate.)_
+- **Line numbers are carried through chunking.** Searching for the text afterwards
+  could find the wrong place when the same code appears twice.
+- **Links point to a commit, not a branch.** The lines stay correct when the repo changes.
+- **One collection, filtered by `repoId`.** Every search includes the filter, so
+  answers cannot mix repos.
+- **The gate is only a first filter.** It stops clearly unrelated questions cheaply.
+  An unrelated question can still pass it, and then the agent declines to answer.
+- **The agent has a fixed limit.** Without one, a single question could use an
+  unlimited number of model calls.
 
-## Evaluation
+## Security
 
-_(Retrieval quality and latency numbers will go here once the pipeline
-is working end to end — see `docs/evaluation.md`.)_
+Repo content, user input and the model's tool arguments are all untrusted.
+
+- Clone URLs are rebuilt from the parsed owner and repo name.
+- Symlinks are skipped, so a repo cannot expose files on the server.
+- The backend sets the repo for every tool. The model cannot change it.
+- `read_file` accepts only paths that were indexed.
+- Requests are rate limited. Unexpected errors are logged and shown to users as a
+  generic message.
+
+## Planned
+
+None of these are built yet:
+
+- **BullMQ + Redis:** replaces the in-memory job store
+- **PostgreSQL:** repos, chat sessions and messages
+- **Next.js:** the frontend, which will call this API
+- **Docker:** containers for running and deploying the app
+- **Evaluation:** retrieval quality and latency, see [evaluation.md](evaluation.md)
