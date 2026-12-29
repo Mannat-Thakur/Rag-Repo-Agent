@@ -24,6 +24,8 @@ node scripts/test-chunking.mjs   # no Gemini calls
 node scripts/test-ingest.mjs     # real pipeline, uses Gemini quota
 node scripts/test-chat.mjs       # uses Gemini quota
 node scripts/test-agent-tools.mjs # one Gemini embedding call
+node scripts/test-agent-loop.mjs # fake model, no Gemini calls
+node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
 There is no automated test suite yet, only the scripts in `backend/scripts/`.
@@ -36,8 +38,9 @@ Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
 - `vectorstore.service.js`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
 - `ingest.service.js`: validate URL, clone, filter, chunk, embed, delete old data, store
 - `jobstore.service.js`: in-memory jobs, to be replaced in Phase C
-- `agent-tools.service.js`: the agent's read-only tools, not connected to `/chat` yet
-- `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, answer with citations
+- `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, hand the rest to the agent
+- `agent.service.js`: the agent loop, numbered sources and the final answer with citations
+- `agent-tools.service.js`: the agent's read-only tools
  
 Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`, `GET /health`.
 The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
@@ -69,15 +72,21 @@ Both are done:
  
 ### Phase B design
 - Done: the three tools, in `agent-tools.service.js`. `createAgentTools(repoId)` fixes the repo and
-  returns `runTool(name, args)`. Next: the loop in `agent.service.js`.
-- New `agent.service.js`; `chat.service.js` keeps retrieval and the relevance gate, then calls it.
+  returns `runTool(name, args)`.
+- Done: the loop, in `agent.service.js`. `chat.service.js` keeps retrieval and the relevance gate,
+  then calls it.
 - Read-only tools: `search_code(query)`, `list_files(prefix)`, `read_file(path, start_line, end_line)`.
 - `read_file` only accepts indexed paths and reads from GitHub at the indexed commit SHA.
 - At most 5 model calls per question. Tools are off on the last call, so it must answer.
+- At most 5 tool calls run per model call. A 503 from Gemini is retried twice, a 429 is not.
 - Excerpts and tool results share one numbered source list, so `[n]` always matches `sources`.
 - Send the model's function-call turn back unchanged, because it carries thought signatures.
 - Return `toolCalls` in the response. Simple questions should need no tool calls.
-- Open question: the 0.58 gate may reject broad questions before the agent can use its tools.
+- Open question: the 0.58 gate. "What does this project do?" scored 0.71, so it passes. "What is the
+  capital of France?" scored 0.59 and passes too, because `test-chat.mjs` contains that question and
+  is now indexed. The agent still declined to answer it.
+- Gemini free tier, seen in testing: 5 chat calls per minute and 20 per day for the configured
+  model. One question can use 5, so this limits testing and any public demo.
  
 ### Phase E notes
 - Delete the placeholder `frontend/` folder and generate a new Next.js app.

@@ -12,6 +12,6 @@ for (const question of questions) {
   console.log(answer);
   console.log('Sources:');
   for (const s of sources) {
-    console.log(`  [${s.n}] ${s.relativePath}:${s.startLine}-${s.endLine} (${s.score.toFixed(4)})`);
+    console.log(`  [${s.n}] ${s.relativePath}:${s.startLine}-${s.endLine} (${s.score?.toFixed(4) ?? 'read_file'})`);
   }
 }
