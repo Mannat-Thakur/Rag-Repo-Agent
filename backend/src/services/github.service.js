@@ -12,6 +12,8 @@ const ALLOWED_EXTENSIONS = new Set([
   ".txt",
   ".js",
   ".jsx",
+  ".mjs",
+  ".cjs",
   ".ts",
   ".tsx",
   ".py",
