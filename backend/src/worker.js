@@ -1,5 +1,6 @@
 // The ingestion worker: a separate process, so slow ingestion never blocks the API.
 // Start it with: npm run worker
+import { deleteOldClones } from './services/github.service.js';
 import { startIngestWorker } from './workers/ingest.worker.js';
 
 const SHUTDOWN_LIMIT_MS = 25000; // hosting platforms usually force a stop after about 30s
@@ -23,6 +24,13 @@ async function shutdown(signal) {
   process.exit(0);
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, shutdown);
+
+try {
+  const deleted = await deleteOldClones();
+  if (deleted > 0) console.log(`Deleted ${deleted} old clone(s) left by a stopped worker.`);
+} catch (err) {
+  console.error('Could not delete old clones:', err); // not a reason to stop ingesting
+}
 
 worker = await startIngestWorker();
 console.log('Ingestion worker ready, waiting for jobs.');

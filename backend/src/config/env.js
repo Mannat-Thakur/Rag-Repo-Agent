@@ -17,6 +17,8 @@ export const config = {
   geminiChatModel: process.env.GEMINI_CHAT_MODEL,
   // The free tier allows 100 a minute; 80 leaves room for chat questions.
   embedChunksPerMinute: positiveInteger("EMBED_CHUNKS_PER_MINUTE", 80),
+  // The free tier allows 1,000 embedded chunks a day, so one repo cannot use it all.
+  maxChunksPerRepo: positiveInteger("MAX_CHUNKS_PER_REPO", 800),
   qdrantUrl: process.env.QDRANT_URL || "http://localhost:6333",
   qdrantApiKey: process.env.QDRANT_API_KEY,
   // 127.0.0.1, not localhost: Docker only opens the port on that address.

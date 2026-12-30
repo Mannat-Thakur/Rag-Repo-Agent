@@ -10,6 +10,11 @@ process.env.GIT_TERMINAL_PROMPT = "0";
 process.env.GCM_INTERACTIVE = "never";
 const CLONE_SILENCE_LIMIT_MS = 5 * 60 * 1000; // stop a clone that shows no activity
 
+// Clone folders are named "<process id>-<uuid>", so we can tell who is using them.
+// Older versions used only the uuid.
+const CLONE_DIR_PATTERN = /^(?:(\d+)-)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const OLD_CLONE_MS = 24 * 60 * 60 * 1000;
+
 // Extensions we consider meaningful for a code/docs RAG system.
 // Images, binaries, fonts etc. would waste embedding calls for zero retrieval value.
 const ALLOWED_EXTENSIONS = new Set([
@@ -75,7 +80,7 @@ const MAX_FILE_SIZE_BYTES = 200 * 1024;
  * Returns the local path where it was cloned.
  */
 export async function cloneRepo(repoUrl) {
-  const cloneId = randomUUID();
+  const cloneId = `${process.pid}-${randomUUID()}`;
   const targetDir = path.resolve(config.tmpCloneDir, cloneId);
 
   await fs.mkdir(targetDir, { recursive: true });
@@ -144,6 +149,50 @@ export async function listRelevantFiles(rootDir) {
  */
 export async function cleanupClone(localPath) {
   await fs.rm(localPath, { recursive: true, force: true });
+}
+
+function isProcessRunning(pid) {
+  try {
+    process.kill(pid, 0); // signal 0 only checks, it does not stop anything
+    return true;
+  } catch (err) {
+    return err.code !== "ESRCH"; // no such process; any other error means it exists
+  }
+}
+
+/**
+ * Deletes clones left behind by a worker that was killed. A clone is only
+ * deleted if it is over 24 hours old and the process that made it is gone.
+ * Call this at startup, before this process makes any clones of its own.
+ */
+export async function deleteOldClones() {
+  const rootDir = path.resolve(config.tmpCloneDir);
+  let entries;
+  try {
+    entries = await fs.readdir(rootDir, { withFileTypes: true });
+  } catch (err) {
+    if (err.code === "ENOENT") return 0; // nothing has been cloned yet
+    throw err;
+  }
+
+  let deleted = 0;
+  for (const entry of entries) {
+    // leave anything we did not create alone
+    const match = CLONE_DIR_PATTERN.exec(entry.name);
+    if (!match || !entry.isDirectory()) continue;
+
+    // Our own id can only belong to an earlier process that had the same number.
+    const pid = Number(match[1]);
+    if (pid && pid !== process.pid && isProcessRunning(pid)) continue;
+
+    const fullPath = path.join(rootDir, entry.name);
+    const { mtimeMs } = await fs.stat(fullPath);
+    if (Date.now() - mtimeMs < OLD_CLONE_MS) continue;
+
+    await cleanupClone(fullPath);
+    deleted += 1;
+  }
+  return deleted;
 }
 
 /**

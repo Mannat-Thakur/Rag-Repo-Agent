@@ -66,7 +66,8 @@ npm run worker
 
 ## Current limits
 
-- Public GitHub repos only, up to 500 files and 3,000 chunks. Files over 200 KB are skipped.
+- Public GitHub repos only, up to 500 files and 800 chunks. Files over 200 KB are skipped.
+  Change the chunk limit with `MAX_CHUNKS_PER_REPO`.
 - One repo is ingested at a time. Others wait in the queue.
 - Each question is answered on its own. Chat history is not stored.
 

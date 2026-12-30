@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { mock } from 'node:test';
+import { config } from '../src/config/env.js';
 import { listRelevantFiles } from '../src/services/github.service.js';
 
 let failures = 0;
@@ -72,9 +73,14 @@ await check('too many files', () =>
   assert.rejects(ingest(), expectIngestError(/501 files \(limit 500\)/)));
 
 fakeFiles = [{}];
-fakeChunks = Array.from({ length: 3001 }, () => ({ content: 'x', metadata: {} }));
-await check('too many chunks', () =>
-  assert.rejects(ingest(), expectIngestError(/3001 chunks \(limit 3000\)/)));
+const tooMany = config.maxChunksPerRepo + 1;
+fakeChunks = Array.from({ length: tooMany }, () => ({ content: 'x', metadata: {} }));
+// the fake embedding throws a plain Error, so this also proves it was not reached
+await check(`too many chunks (limit ${config.maxChunksPerRepo})`, () =>
+  assert.rejects(
+    ingest(),
+    expectIngestError(new RegExp(`${tooMany} chunks \\(limit ${tooMany - 1}\\)`)),
+  ));
 
 console.log(failures === 0 ? 'All checks passed' : `${failures} checks failed`);
 process.exitCode = failures === 0 ? 0 : 1;

@@ -29,7 +29,8 @@ takes one job at a time:
 4. **Embed** (`embedding.service.js`): `gemini-embedding-001`, 3,072 dimensions.
 5. **Store** (`vectorstore.service.js`): one Qdrant collection for all repos. Each
    chunk is stored with its `repoId`, path, line numbers and commit SHA. Ingesting
-   a repo again replaces its old chunks.
+   a repo again replaces its old chunks, but reuses the vectors of chunks whose
+   text has not changed. Only new text is embedded.
 
 How the queue behaves:
 

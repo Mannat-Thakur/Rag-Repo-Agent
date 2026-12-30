@@ -1,8 +1,14 @@
+import { config } from '../config/env.js';
 import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.js';
 import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.js';
 import { chunkFile } from './chunking.service.js';
 import { embedDocuments } from './embedding.service.js';
-import { ensureCollection, deleteRepoVectors, upsertChunks } from './vectorstore.service.js';
+import {
+  ensureCollection,
+  deleteRepoVectors,
+  getStoredVectors,
+  upsertChunks,
+} from './vectorstore.service.js';
 export class IngestError extends Error {}
 
 // The message a user may see when ingestion fails; anything unexpected stays generic.
@@ -15,7 +21,6 @@ export function ingestErrorMessage(err) {
 const GITHUB_URL_PATTERN =
   /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
 const MAX_FILES = 500;
-const MAX_CHUNKS = 3000;
 
 // Validate untrusted input and rebuild the clone URL ourselves,
 // so nothing the user typed ever reaches `git clone` directly.
@@ -32,6 +37,21 @@ export function parseRepoUrl(repoUrl) {
     repoId: `${owner}/${repo}`.toLowerCase(),
     cloneUrl: `https://github.com/${owner}/${repo}.git`,
   };
+}
+
+// One vector per chunk, embedding only text this repo has no vector for yet.
+// The vector depends only on the text, so it stays valid if a chunk moves.
+async function getVectors(repoId, chunks) {
+  const texts = chunks.map((c) => c.content);
+  const vectors = await getStoredVectors(repoId, texts);
+  const reused = texts.filter((text) => vectors.has(text)).length;
+
+  const missing = [...new Set(texts)].filter((text) => !vectors.has(text));
+  console.log(`${repoId}: reused ${reused}/${texts.length} chunks, embedding ${missing.length}`);
+  const embedded = await embedDocuments(missing);
+  missing.forEach((text, i) => vectors.set(text, embedded[i]));
+
+  return texts.map((text) => vectors.get(text));
 }
 
 // Full pipeline: clone -> filter -> chunk -> embed -> store.
@@ -67,17 +87,20 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
     const chunks = [];
         for (const file of files) chunks.push(...(await chunkFile(file)));
     for (const chunk of chunks) chunk.metadata.commitSha = commitSha;
-    if (chunks.length > MAX_CHUNKS) {
-      throw new IngestError(`Repository too large: ${chunks.length} chunks (limit ${MAX_CHUNKS})`);
+    const maxChunks = config.maxChunksPerRepo;
+    if (chunks.length > maxChunks) {
+      throw new IngestError(`Repository too large: ${chunks.length} chunks (limit ${maxChunks})`);
     }
 
     onProgress('embedding');
-    const vectors = await embedDocuments(chunks.map((c) => c.content));
+    await ensureCollection();
+    const vectors = await getVectors(repoId, chunks);
 
     onProgress('storing');
-    await ensureCollection();
-    await deleteRepoVectors(repoId); // re-ingest replaces old data, never duplicates it
-    await upsertChunks(repoId, chunks, vectors);
+    // Store the new chunks before deleting the old ones, so a failure in between
+    // never loses vectors we have already paid for.
+    const newIds = await upsertChunks(repoId, chunks, vectors);
+    await deleteRepoVectors(repoId, newIds);
 
     onProgress('done');
     return {

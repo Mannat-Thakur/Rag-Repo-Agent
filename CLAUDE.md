@@ -31,6 +31,8 @@ node --experimental-test-module-mocks scripts/test-chat-errors.mjs # fake Gemini
 node scripts/test-embed-pacing.mjs # fake clock, no Gemini calls
 node scripts/test-redis.mjs      # restarts the Redis container, no Gemini calls
 node scripts/test-ingest-queue.mjs # real Redis, fake ingestion, no Gemini calls
+node --experimental-test-module-mocks scripts/test-reingest.mjs # real Qdrant, fake embeddings
+node scripts/test-clone-cleanup.mjs # temp folder only, offline
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
@@ -81,8 +83,8 @@ Both are done:
 - [x] Ingestion pipeline, `/ingest`, `/chat`, Qdrant keep-alive workflow
 - [x] A: rate limiting, commit-pinned source links
 - [x] B: agent with tools
-- [ ] C: BullMQ + Redis job queue. Also test a large repo: Express makes about 1,369 chunks,
-      and the biggest full ingestion so far is 159.
+- [ ] C: BullMQ + Redis job queue. Also test a large repo. Express makes about 1,369
+      chunks, which is now over the limit of 800. The biggest full ingestion so far is 159.
       Step 1 done: Redis in `docker-compose.yml`, `REDIS_URL` in `env.js`.
       Step 2 done: BullMQ queue and a separate worker. Still to do: the large repo test
 - [ ] D: database for repos, chat sessions and messages (PostgreSQL + Prisma recommended, not decided)
@@ -112,8 +114,8 @@ Both are done:
 - Embedding free tier: 100 requests a minute, and each chunk seems to count as one. On a 429,
   ingestion waits as long as Gemini asks (up to 2 minutes, 5 attempts per batch), but gives up at
   once on a daily limit. Scripts and the worker do not share the limit, so don't ingest in both.
-- Gemini free tier, seen in testing: 5 chat calls per minute and 20 per day for the configured
-  model. One question can use 5, so this limits testing and any public demo.
+- `gemini-3.5-flash` allowed only 5 chat calls per minute and 20 per day in testing. See "Free tier
+  daily limits" for the current numbers.
  
 ### Phase C design
 - One job at a time across all workers (BullMQ global concurrency), because of the embedding quota.
@@ -126,6 +128,18 @@ Both are done:
 - Completed jobs are deleted after 1 day and failed ones after 7, when a later job finishes.
 - On Ctrl+C or SIGTERM the worker finishes its job, for up to 25 seconds. An unfinished job runs
   again from the start on the next worker, usually after 30 to 60 seconds.
+
+- A repo may have at most `MAX_CHUNKS_PER_REPO` chunks (default 800). Larger repos fail before any
+  embedding, so one repo cannot use up the day's quota.
+- Ingesting a repo again reuses the stored vector of every chunk whose text is unchanged. New chunks
+  are stored before old ones are deleted, so a failure never loses stored vectors. Vectors embedded
+  just before a failure are not stored yet, so a retry embeds those again.
+- When a worker starts, it deletes clones over 24 hours old whose process is no longer running.
+
+### Free tier daily limits
+- Embeddings: 1,000 chunks a day. Chat uses the same quota: one per question, plus one per
+  `search_code` call.
+- Chat: 500 calls a day on `gemini-3.5-flash-lite`. One question can use up to 5.
 
 ### Phase E notes
 - Delete the placeholder `frontend/` folder and generate a new Next.js app.

@@ -2,6 +2,8 @@ import { ApiError } from '@google/genai';
 import { ai, isPermanentGeminiError } from '../config/gemini.js';
 import { config } from '../config/env.js';
 
+// Vectors from different models cannot be compared or reused. If this changes,
+// start a new Qdrant collection and ingest every repo again.
 const EMBEDDING_MODEL = 'gemini-embedding-001';
 const BATCH_SIZE = 50;
 

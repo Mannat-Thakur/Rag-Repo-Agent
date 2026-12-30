@@ -5,6 +5,7 @@ import { config } from '../config/env.js';
 const COLLECTION_NAME = 'repo_chunks';
 const VECTOR_SIZE = 3072; // must equal gemini-embedding-001's output length
 const UPSERT_BATCH_SIZE = 64;
+const VECTOR_PAGE_SIZE = 64; // vectors are large, so read them in small pages
 
 const client = new QdrantClient({
   url: config.qdrantUrl,
@@ -32,15 +33,39 @@ export async function ensureCollection() {
   });
 }
 
-// Remove every stored chunk for one repo (used before re-ingesting it).
-export async function deleteRepoVectors(repoId) {
-  await client.delete(COLLECTION_NAME, {
-    wait: true,
-    filter: repoFilter(repoId),
-  });
+// Remove the stored chunks of one repo, except the ids in keepIds.
+export async function deleteRepoVectors(repoId, keepIds = []) {
+  const filter = repoFilter(repoId);
+  if (keepIds.length > 0) filter.must_not = [{ has_id: keepIds }];
+  await client.delete(COLLECTION_NAME, { wait: true, filter });
+}
+
+// Find vectors this repo already has for the given texts. Returns a Map from
+// text to vector, so unchanged chunks do not have to be embedded again.
+export async function getStoredVectors(repoId, texts) {
+  const wanted = new Set(texts);
+  const vectors = new Map();
+  let offset;
+
+  do {
+    const page = await client.scroll(COLLECTION_NAME, {
+      filter: repoFilter(repoId),
+      limit: VECTOR_PAGE_SIZE,
+      offset,
+      with_payload: ['content'],
+      with_vector: true,
+    });
+    for (const { payload, vector } of page.points) {
+      if (wanted.has(payload.content)) vectors.set(payload.content, vector);
+    }
+    offset = page.next_page_offset; // null on the last page
+  } while (offset != null);
+
+  return vectors;
 }
 
 // Store chunks + their vectors. chunks[i] must correspond to vectors[i].
+// Returns the ids of the stored points.
 export async function upsertChunks(repoId, chunks, vectors) {
   if (chunks.length !== vectors.length) {
     throw new Error(
@@ -53,9 +78,10 @@ export async function upsertChunks(repoId, chunks, vectors) {
     );
   }
 
+  const ids = chunks.map(() => randomUUID());
   for (let i = 0; i < chunks.length; i += UPSERT_BATCH_SIZE) {
     const points = chunks.slice(i, i + UPSERT_BATCH_SIZE).map((chunk, j) => ({
-      id: randomUUID(),
+      id: ids[i + j],
       vector: vectors[i + j],
       payload: {
         repoId,
@@ -65,6 +91,7 @@ export async function upsertChunks(repoId, chunks, vectors) {
     }));
     await client.upsert(COLLECTION_NAME, { wait: true, points });
   }
+  return ids;
 }
 
 // Find the chunks closest in meaning to the query vector, within one repo.
