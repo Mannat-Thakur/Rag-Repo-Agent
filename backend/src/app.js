@@ -3,6 +3,7 @@ import cors from "cors";
 import { config } from "./config/env.js";
 import ingestRoutes from "./routes/ingest.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
+import chatsRoutes from "./routes/chats.routes.js";
 
 const app = express();
 
@@ -19,6 +20,7 @@ app.get("/health", (req, res) => {
 
 app.use("/ingest", ingestRoutes);
 app.use("/chat", chatRoutes);
+app.use("/chats", chatsRoutes);
 
 app.listen(config.port, (err) => {
   if (err) {

@@ -1,4 +1,11 @@
 import { config } from "../config/env.js";
+import {
+  deleteSession,
+  getRepo,
+  getSession,
+  listMessages,
+  saveExchange,
+} from "../db/queries.js";
 import { runAgent } from "./agent.service.js";
 import { embedQuery } from "./embedding.service.js";
 import { searchChunks } from "./vectorstore.service.js";
@@ -8,8 +15,13 @@ const TOP_K = 6;
 // scores (related ~0.70-0.78, unrelated ~0.51-0.54); re-check in evaluation.
 const MIN_SCORE = 0.58;
 
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 // Errors we raise on purpose; their messages are safe to show to users.
 export class ChatError extends Error {}
+
+// PostgreSQL could not be reached. The original error is in `cause`.
+export class ChatUnavailableError extends Error {}
 
 // Retrieve relevant chunks, then let the agent write a grounded, cited answer.
 export async function answerQuestion(repoId, question) {
@@ -38,4 +50,68 @@ export async function answerQuestion(repoId, question) {
   }
 
   return runAgent({ repoId, question, excerpts: results });
+}
+
+// PostgreSQL rejects anything that is not a UUID with an error, so check first.
+async function findSession(sessionId) {
+  if (typeof sessionId !== "string" || !UUID_PATTERN.test(sessionId)) return null;
+  return getSession(sessionId);
+}
+
+// Answer a question and save it. Without a sessionId, this starts a new chat.
+export async function chatWithRepo({ repoId, sessionId = null, question }) {
+  // Check the database first: if it is down, we stop before using Gemini quota.
+  let repo;
+  let session;
+  try {
+    [repo, session] = await Promise.all([
+      getRepo(repoId),
+      sessionId === null ? null : findSession(sessionId),
+    ]);
+  } catch (err) {
+    throw new ChatUnavailableError("PostgreSQL is unavailable", { cause: err });
+  }
+
+  if (!repo) {
+    throw new ChatError(
+      "This repository has to be ingested first. If you ingested it before, please ingest it again.",
+    );
+  }
+  // The same message for an unknown session and one of another repo, so nobody
+  // can find out which sessions exist.
+  if (sessionId !== null && session?.repoId !== repoId) {
+    throw new ChatError("Chat session not found");
+  }
+
+  const result = await answerQuestion(repoId, question);
+
+  // The answer is already paid for, so a failure to save must not lose it.
+  let savedId = session?.id ?? null;
+  try {
+    savedId = await saveExchange({ sessionId: savedId, repoId, question, ...result });
+  } catch (err) {
+    console.error("Answer could not be saved:", err);
+  }
+  return { ...result, sessionId: savedId };
+}
+
+// Load one chat with its messages, or null if there is no such session.
+export async function loadChat(sessionId) {
+  const session = await findSession(sessionId);
+  if (!session) return null;
+  const messages = await listMessages(session.id);
+  return {
+    sessionId: session.id,
+    repoId: session.repoId,
+    createdAt: session.createdAt,
+    // leave out the message ids: they count up over everyone's chats
+    messages: messages.map(({ role, content, sources, toolCalls, createdAt }) => ({
+      role, content, sources, toolCalls, createdAt,
+    })),
+  };
+}
+
+// Returns true if the session existed.
+export async function deleteChat(sessionId) {
+  return UUID_PATTERN.test(sessionId) && deleteSession(sessionId);
 }

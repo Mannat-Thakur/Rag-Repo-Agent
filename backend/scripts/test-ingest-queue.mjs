@@ -96,6 +96,7 @@ const runs = {};
 let active = 0;
 let mostActive = 0;
 let release;
+const noDatabase = async () => {}; // saving the repo is tested in test-chat-sessions.mjs
 const RESULT = { repoId: 'o/ok', commitSha: 'abc', files: 1, chunks: 2, seconds: 3 };
 const geminiError = (status, text = '') => new ApiError({ status, message: `raw Gemini ${text}` });
 async function fakeIngest(repoUrl, onProgress) {
@@ -152,8 +153,8 @@ try {
   // 3) duplicates, one job at a time (two workers on purpose), then a clean stop
   assert.equal((await post('O/Slow.git')).body.jobId, slowId);
   const workers = [
-    await startIngestWorker({ ingest: fakeIngest, options: QUICK_RECOVERY }),
-    await startIngestWorker({ ingest: fakeIngest, options: QUICK_RECOVERY }),
+    await startIngestWorker({ ingest: fakeIngest, save: noDatabase, options: QUICK_RECOVERY }),
+    await startIngestWorker({ ingest: fakeIngest, save: noDatabase, options: QUICK_RECOVERY }),
   ];
   assert.equal((await until(slowId, 'running')).status, 'running');
   assert.deepEqual((await post('o/slow')).body, { jobId: slowId, status: 'running' });
@@ -221,7 +222,7 @@ try {
   assert.equal((await get(nextId)).body.status, 'running');
   child.kill('SIGKILL');
   await once(child, 'exit');
-  const rescuer = await startIngestWorker({ ingest: fakeIngest, options: QUICK_RECOVERY });
+  const rescuer = await startIngestWorker({ ingest: fakeIngest, save: noDatabase, options: QUICK_RECOVERY });
   assert.equal((await finished(nextId)).status, 'completed');
   await rescuer.stop();
   ok('a job survives a killed worker and is finished by the next one');

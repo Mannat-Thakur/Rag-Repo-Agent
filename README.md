@@ -64,7 +64,9 @@ npm run worker
 |---|---|
 | `POST /ingest` | Start indexing a repo. Body: `{ "repoUrl": "https://github.com/owner/repo" }`. Returns a `jobId`. |
 | `GET /ingest/:jobId` | Check progress. |
-| `POST /chat` | Ask a question. Body: `{ "repoId": "owner/repo", "question": "..." }`. Returns `answer`, `sources` and `toolCalls`. |
+| `POST /chat` | Ask a question. Body: `{ "repoId": "owner/repo", "question": "...", "sessionId": "..." }`. Leave out `sessionId` to start a new chat. Returns `answer`, `sources`, `toolCalls` and `sessionId`. |
+| `GET /chats/:sessionId` | Load a saved chat. |
+| `DELETE /chats/:sessionId` | Delete a saved chat. |
 | `GET /health` | Check that the server is running. |
 
 ## Current limits
@@ -72,13 +74,14 @@ npm run worker
 - Public GitHub repos only, up to 500 files and 800 chunks. Files over 200 KB are skipped.
   Change the chunk limit with `MAX_CHUNKS_PER_REPO`.
 - One repo is ingested at a time. Others wait in the queue.
-- Each question is answered on its own. Chat history is not stored.
+- Chats are saved, but each question is still answered on its own: the agent does not see
+  earlier messages.
+- There are no user accounts. Anyone who has a chat's `sessionId` can read or delete it.
 
 ## Planned
 
 None of these are built yet:
 
-- **Chat history:** the PostgreSQL tables exist, but the API does not use them yet
 - **Next.js:** the user interface
 - **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency ([docs/evaluation.md](docs/evaluation.md))

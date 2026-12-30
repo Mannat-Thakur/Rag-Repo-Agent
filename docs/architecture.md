@@ -7,7 +7,8 @@ This page describes what is built. Everything else is under [Planned](#planned).
 ```text
 POST /ingest -> job queue in Redis -> worker
 worker       -> clone -> filter files -> chunk -> embed -> store in Qdrant
-POST /chat   -> embed question -> search Qdrant -> relevance gate -> agent -> cited answer
+POST /chat   -> check repo and session -> embed question -> search Qdrant -> relevance gate
+             -> agent -> save chat -> cited answer
 ```
 
 The backend has two processes: an Express 5 API and an ingestion worker. The
@@ -65,8 +66,7 @@ Every excerpt the model sees gets a number. The answer cites it as `[n]`, and
 
 ## Database
 
-The PostgreSQL tables exist, but **the API does not use them yet**. The code is in
-`backend/src/db/`.
+PostgreSQL stores repos and chats. The code is in `backend/src/db/`.
 
 ```text
 repos 1 --- many chat_sessions 1 --- many messages
@@ -79,6 +79,17 @@ repos 1 --- many chat_sessions 1 --- many messages
 | `messages` | One question or answer, with its sources and tool calls as JSON |
 
 Deleting a session deletes its messages. A repo that has chats cannot be deleted.
+
+How chats are saved:
+
+- **After ingestion**, the worker saves the repo's row. A repo without one cannot be
+  used for chat until it is ingested again.
+- **Before answering**, the API checks the repo and session. If PostgreSQL is down, it
+  answers 503 without using any Gemini quota.
+- **After answering**, the question and answer are saved in one transaction, so a chat
+  never contains half an exchange. If saving fails, the user still gets the answer.
+
+Saved messages are not sent to the model, so each question is answered on its own.
 
 ## Design decisions
 
@@ -107,6 +118,8 @@ Repo content, user input and the model's tool arguments are all untrusted.
 - Symlinks are skipped, so a repo cannot expose files on the server.
 - The backend sets the repo for every tool. The model cannot change it.
 - `read_file` accepts only paths that were indexed.
+- There are no accounts, so a chat is protected only by its random session ID. No
+  endpoint lists sessions.
 - Requests are rate limited. Unexpected errors are logged and shown to users as a
   generic message.
 
@@ -114,7 +127,6 @@ Repo content, user input and the model's tool arguments are all untrusted.
 
 None of these are built yet:
 
-- **Chat history:** connecting the PostgreSQL tables to the API
 - **Next.js:** the frontend, which will call this API
 - **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency, see [evaluation.md](evaluation.md)

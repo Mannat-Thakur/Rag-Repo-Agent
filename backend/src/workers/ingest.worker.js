@@ -2,14 +2,19 @@ import { isNotConnectionError, Queue, UnrecoverableError, Worker } from 'bullmq'
 import { config } from '../config/env.js';
 import { isPermanentGeminiError } from '../config/gemini.js';
 import { createRedis } from '../config/redis.js';
+import { saveRepo } from '../db/queries.js';
 import { toFailedReason } from '../services/ingest-queue.service.js';
 import { IngestError, ingestErrorMessage, ingestRepo } from '../services/ingest.service.js';
 
 // Trying again cannot fix these.
 const isPermanent = (err) => err instanceof IngestError || isPermanentGeminiError(err);
 
-// Start processing jobs. `ingest` and `options` can be replaced in tests.
-export async function startIngestWorker({ ingest = ingestRepo, options = {} } = {}) {
+// Start processing jobs. The options can be replaced in tests.
+export async function startIngestWorker({
+  ingest = ingestRepo,
+  save = saveRepo,
+  options = {},
+} = {}) {
   const connection = createRedis('ingest worker');
 
   // One job at a time, even if several workers run: they share the embedding quota.
@@ -26,6 +31,9 @@ export async function startIngestWorker({ ingest = ingestRepo, options = {} } = 
         // losing a progress update must not fail the ingestion
         job.updateProgress(stage).catch((err) => console.error('Progress not saved:', err.message));
       });
+      // Chats need this row. If saving fails, the job is tried again, which is
+      // cheap because the stored vectors are reused.
+      await save(result);
       console.log(`Ingestion completed (${attempt})`);
       return result;
     } catch (err) {

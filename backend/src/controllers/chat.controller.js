@@ -1,11 +1,11 @@
 import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.js';
-import { answerQuestion, ChatError } from '../services/chat.service.js';
+import { ChatError, ChatUnavailableError, chatWithRepo } from '../services/chat.service.js';
 
 const REPO_ID_PATTERN = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
 const MAX_QUESTION_CHARS = 1000;
 
 export async function chat(req, res) {
-  const { repoId, question } = req.body ?? {};
+  const { repoId, sessionId, question } = req.body ?? {};
 
   const id = typeof repoId === 'string' ? repoId.trim().toLowerCase() : '';
   if (!REPO_ID_PATTERN.test(id)) {
@@ -18,13 +18,22 @@ export async function chat(req, res) {
   }
 
   try {
-    const result = await answerQuestion(id, question.trim());
+    const result = await chatWithRepo({
+      repoId: id,
+      sessionId: sessionId ?? null,
+      question: question.trim(),
+    });
     res.json(result);
   } catch (err) {
     if (err instanceof ChatError) {
       return res.status(404).json({ error: err.message });
     }
     console.error('Chat failed:', err);
+    if (err instanceof ChatUnavailableError) {
+      return res
+        .status(503)
+        .json({ error: 'Chat is temporarily unavailable. Please try again later.' });
+    }
     if (isGeminiBusy(err)) {
       return res.status(503).json({ error: GEMINI_BUSY_MESSAGE });
     }

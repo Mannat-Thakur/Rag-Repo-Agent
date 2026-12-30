@@ -29,6 +29,14 @@ export const SQL = {
     FROM chat_sessions
     WHERE id = $1`,
 
+  // Lock the session until the transaction ends, so two questions sent at the same
+  // time are saved one after the other and each answer stays next to its question.
+  lockSession: `
+    SELECT id
+    FROM chat_sessions
+    WHERE id = $1
+    FOR UPDATE`,
+
   // The messages go too, because of ON DELETE CASCADE.
   deleteSession: `
     DELETE FROM chat_sessions
@@ -56,8 +64,9 @@ export async function getRepo(repoId) {
   return firstRow(await pool.query(SQL.getRepo, [repoId]));
 }
 
-export async function createSession(repoId) {
-  return firstRow(await pool.query(SQL.createSession, [repoId]));
+// `db` is the pool, or the client of a running transaction.
+export async function createSession(repoId, db = pool) {
+  return firstRow(await db.query(SQL.createSession, [repoId]));
 }
 
 export async function getSession(sessionId) {
@@ -70,10 +79,40 @@ export async function deleteSession(sessionId) {
   return result.rowCount === 1;
 }
 
-export async function addMessage({ sessionId, role, content, sources = [], toolCalls = [] }) {
+export async function addMessage(
+  { sessionId, role, content, sources = [], toolCalls = [] },
+  db = pool,
+) {
   // pg turns JavaScript arrays into PostgreSQL arrays, so make them JSON ourselves
   const values = [sessionId, role, content, JSON.stringify(sources), JSON.stringify(toolCalls)];
-  return firstRow(await pool.query(SQL.addMessage, values));
+  return firstRow(await db.query(SQL.addMessage, values));
+}
+
+// Save a question and its answer together: either both are stored or neither is.
+// Without a sessionId, the new session is part of the same transaction.
+// Returns the session id, or null if the session was deleted in the meantime.
+export async function saveExchange({ sessionId, repoId, question, answer, sources, toolCalls }) {
+  const client = await pool.connect();
+  let failed = true;
+  try {
+    await client.query('BEGIN');
+    const session = sessionId
+      ? firstRow(await client.query(SQL.lockSession, [sessionId]))
+      : await createSession(repoId, client);
+    if (session) {
+      await addMessage({ sessionId: session.id, role: 'user', content: question }, client);
+      await addMessage(
+        { sessionId: session.id, role: 'assistant', content: answer, sources, toolCalls },
+        client,
+      );
+    }
+    await client.query('COMMIT');
+    failed = false;
+    return session?.id ?? null;
+  } finally {
+    // After an error, close the connection: PostgreSQL then undoes the transaction.
+    client.release(failed);
+  }
 }
 
 export async function listMessages(sessionId) {

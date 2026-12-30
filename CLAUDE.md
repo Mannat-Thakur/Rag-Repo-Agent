@@ -36,6 +36,7 @@ node scripts/test-ingest-queue.mjs # real Redis, fake ingestion, no Gemini calls
 node --experimental-test-module-mocks scripts/test-reingest.mjs # real Qdrant, fake embeddings
 node scripts/test-clone-cleanup.mjs # temp folder only, offline
 node scripts/test-database.mjs   # real PostgreSQL, separate test database
+node --experimental-test-module-mocks scripts/test-chat-sessions.mjs # real PostgreSQL and Redis, fake agent
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
@@ -59,17 +60,19 @@ Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
 - `vectorstore.service.js`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
 - `ingest.service.js`: validate URL, clone, filter, chunk, embed, delete old data, store
 - `ingest-queue.service.js`: BullMQ queue, used by the API to add jobs and read their status
-- `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, hand the rest to the agent
+- `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, hand the rest to the agent.
+  Also checks the session and saves the chat
 - `agent.service.js`: the agent loop, numbered sources and the final answer with citations
 - `agent-tools.service.js`: the agent's read-only tools
 
 Two processes share Redis: the API (`src/app.js`) only adds ingestion jobs, and the worker
 (`src/worker.js`, `src/workers/ingest.worker.js`) runs them.
 
-PostgreSQL code is in `backend/src/db/`, not connected to the API yet: `queries.js` has every query,
+PostgreSQL code is in `backend/src/db/`: `queries.js` has every query,
 `migrations/` has the tables as SQL files, `pool.js` the connections, `migrate.js` the migration runner.
  
-Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`, `GET /health`.
+Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`,
+`GET /chats/:sessionId`, `DELETE /chats/:sessionId`, `GET /health`.
 The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
  
 ## Rules to keep
@@ -97,7 +100,8 @@ Both are done:
       Step 2 done: BullMQ queue and a separate worker. The crash test
       passed. Still to do: the large repo test
 - [ ] D: database for repos, chat sessions and messages (PostgreSQL, `pg`, `node-pg-migrate`).
-      Step 1 done: PostgreSQL in `docker-compose.yml`, tables, migration, queries. Not used yet
+      Step 1 done: PostgreSQL in `docker-compose.yml`, tables, migration, queries.
+      Step 2 done: chats are saved, loaded and deleted through the API
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI
 - [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
@@ -154,6 +158,15 @@ Both are done:
 - `chat_sessions`: random UUIDs, because there are no accounts and the id is the only protection.
 - `messages`: `sources` and `tool_calls` are JSON arrays. Order by `id`, not by time.
 - Deleting a session deletes its messages. A repo that has chats cannot be deleted.
+- The worker saves the `repos` row after ingestion. Scripts that call `ingestRepo` directly do not.
+  A repo without a row gets a 404 that asks the user to ingest it again.
+- `POST /chat` takes an optional `sessionId` and returns one. The question, the answer and a new
+  session are saved in one transaction, only after the answer is ready.
+- The database is checked before any Gemini call. If it is down, `/chat` and `/chats` answer 503. If
+  only saving fails, the user still gets the answer. `sessionId` is then `null` for a new chat.
+- An unknown session and a session of another repo give the same 404. Never add a route that lists
+  sessions: knowing the id is the only protection.
+- Saved messages are not sent to the model yet, so it does not remember earlier questions.
 - `DATABASE_URL` defaults to the local database, so `.env` does not need it.
 
 ### Free tier daily limits

@@ -1,5 +1,5 @@
 // Offline: the real /chat route and Gemini SDK talk to a fake Gemini server on
-// this machine, and Qdrant is faked. No Gemini quota is used.
+// this machine. Qdrant and PostgreSQL are faked. No Gemini quota is used.
 // Run with: node --experimental-test-module-mocks scripts/test-chat-errors.mjs
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -47,6 +47,15 @@ mock.module('../src/services/vectorstore.service.js', {
       return [chunk, { ...chunk, relativePath: 'b.js' }];
     },
     getIndexedFiles: async () => new Map(),
+  },
+});
+mock.module('../src/db/queries.js', {
+  namedExports: {
+    getRepo: async (id) => ({ id }),
+    getSession: async () => null,
+    saveExchange: async () => 'saved-session',
+    listMessages: async () => [],
+    deleteSession: async () => false,
   },
 });
 const { default: chatRoutes } = await import('../src/routes/chat.routes.js');
