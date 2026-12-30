@@ -19,5 +19,23 @@ services:
       timeout: 3s
       retries: 5
 
+  postgres:
+    image: postgres:18.7-alpine # pinned, so everyone runs the same version
+    environment: # for local development only
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag_repo_agent
+    ports:
+      - "127.0.0.1:5432:5432" # only this computer can connect
+    volumes:
+      - postgres-data:/var/lib/postgresql # version 18 moved this; older ones use .../data
+    healthcheck:
+      # -h checks the network port, which only opens once first-time setup is done
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rag -d rag_repo_agent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
+  postgres-data:
   redis-data:

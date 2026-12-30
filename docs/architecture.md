@@ -63,6 +63,23 @@ The agent has three read-only tools (`agent-tools.service.js`):
 Every excerpt the model sees gets a number. The answer cites it as `[n]`, and
 `sources` links that number to the exact lines on GitHub.
 
+## Database
+
+The PostgreSQL tables exist, but **the API does not use them yet**. The code is in
+`backend/src/db/`.
+
+```text
+repos 1 --- many chat_sessions 1 --- many messages
+```
+
+| Table | One row is |
+|---|---|
+| `repos` | An ingested repo: its commit, file count and chunk count |
+| `chat_sessions` | One conversation about one repo |
+| `messages` | One question or answer, with its sources and tool calls as JSON |
+
+Deleting a session deletes its messages. A repo that has chats cannot be deleted.
+
 ## Design decisions
 
 - **Line numbers are carried through chunking.** Searching for the text afterwards
@@ -74,6 +91,9 @@ Every excerpt the model sees gets a number. The answer cites it as `[n]`, and
   slow down or crash the API.
 - **One ingestion at a time.** All ingestions share one embedding quota, so running
   two together would not be faster.
+- **Plain SQL instead of an ORM.** Prisma 8 needs TypeScript, and the plain
+  JavaScript generator in Prisma 7 is deprecated. With three tables, the `pg` driver
+  and SQL migration files are simpler. The cost is writing each query by hand.
 - **The gate is only a first filter.** It stops clearly unrelated questions cheaply.
   An unrelated question can still pass it, and then the agent declines to answer.
 - **The agent has a fixed limit.** Without one, a single question could use an
@@ -94,7 +114,7 @@ Repo content, user input and the model's tool arguments are all untrusted.
 
 None of these are built yet:
 
-- **PostgreSQL:** repos, chat sessions and messages
+- **Chat history:** connecting the PostgreSQL tables to the API
 - **Next.js:** the frontend, which will call this API
-- **Docker:** containers for the app itself (today only Redis runs in Docker)
+- **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency, see [evaluation.md](evaluation.md)

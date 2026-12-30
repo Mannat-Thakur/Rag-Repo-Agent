@@ -23,12 +23,13 @@ behind it.
 
 - **Backend:** Node.js, Express 5, JavaScript (ES modules)
 - **Job queue:** BullMQ + Redis
+- **Database:** PostgreSQL with plain SQL (`pg`, `node-pg-migrate`)
 - **Vector database:** Qdrant Cloud
 - **Embeddings and answers:** Google Gemini
 
 ## Run it locally
 
-You need Node.js, Git, Docker (for Redis), a Qdrant database and a Gemini API key.
+You need Node.js, Git, Docker (for Redis and PostgreSQL), a Qdrant database and a Gemini API key.
 
 Create `backend/.env`:
 
@@ -39,12 +40,14 @@ QDRANT_URL=your-qdrant-url
 QDRANT_API_KEY=your-key
 ```
 
-Start Redis from the repo root, then the API server on port 5000:
+Start Redis and PostgreSQL from the repo root, create the tables, then start the
+API server on port 5000:
 
 ```bash
 docker compose up -d --wait
 cd backend
 npm install
+npm run migrate
 npm run dev
 ```
 
@@ -75,7 +78,7 @@ npm run worker
 
 None of these are built yet:
 
-- **PostgreSQL:** stored repos, chat sessions and messages
+- **Chat history:** the PostgreSQL tables exist, but the API does not use them yet
 - **Next.js:** the user interface
-- **Docker:** containers for the app itself (today only Redis runs in Docker)
+- **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency ([docs/evaluation.md](docs/evaluation.md))

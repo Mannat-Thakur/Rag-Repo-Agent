@@ -22,6 +22,8 @@ cd backend
 npm run dev                      # API server on port 5000
 npm run worker                   # ingestion worker, needed for /ingest. Use a second terminal
 npm run worker:dev               # same, but restarts when the code changes
+npm run migrate                  # run new database migrations
+npm run migrate:undo             # undo the latest one. Deletes the data in its tables
 node scripts/test-chunking.mjs   # no Gemini calls
 node scripts/test-ingest.mjs     # real pipeline, uses Gemini quota
 node scripts/test-chat.mjs       # uses Gemini quota
@@ -33,15 +35,16 @@ node scripts/test-redis.mjs      # restarts the Redis container, no Gemini calls
 node scripts/test-ingest-queue.mjs # real Redis, fake ingestion, no Gemini calls
 node --experimental-test-module-mocks scripts/test-reingest.mjs # real Qdrant, fake embeddings
 node scripts/test-clone-cleanup.mjs # temp folder only, offline
+node scripts/test-database.mjs   # real PostgreSQL, separate test database
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
-Redis runs in Docker. Run these from the repo root, with Docker Desktop running:
+Redis and PostgreSQL run in Docker. Run these from the repo root, with Docker Desktop running:
 
 ```bash
-docker compose up -d --wait      # start Redis and wait until it is healthy
+docker compose up -d --wait      # start both and wait until they are healthy
 docker compose ps                # check its status
-docker compose down              # stop it, keep the data. Adding -v deletes the data
+docker compose down              # stop them, keep the data. Adding -v deletes the data
 ```
 
 There is no automated test suite yet, only the scripts in `backend/scripts/`.
@@ -62,6 +65,9 @@ Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
 
 Two processes share Redis: the API (`src/app.js`) only adds ingestion jobs, and the worker
 (`src/worker.js`, `src/workers/ingest.worker.js`) runs them.
+
+PostgreSQL code is in `backend/src/db/`, not connected to the API yet: `queries.js` has every query,
+`migrations/` has the tables as SQL files, `pool.js` the connections, `migrate.js` the migration runner.
  
 Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`, `GET /health`.
 The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
@@ -71,6 +77,8 @@ The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
 - Rebuild clone URLs from the parsed owner and repo. Never pass user input to git.
 - Every vector search must filter by `repoId`.
 - Unexpected errors are logged on the server and shown to users as a generic message.
+- All SQL lives in `backend/src/db/`. Values are always `$1, $2` parameters, never joined into the SQL.
+- Never edit a migration that has been pushed. Add a new one.
 - Line numbers are carried through chunking, never found by searching text afterwards.
  
 ## Fix first
@@ -84,10 +92,12 @@ Both are done:
 - [x] A: rate limiting, commit-pinned source links
 - [x] B: agent with tools
 - [ ] C: BullMQ + Redis job queue. Also test a large repo. Express makes about 1,369
-      chunks, which is now over the limit of 800. The biggest full ingestion so far is 159.
+      chunks, which is now over the limit of 800. The biggest full ingestion so far is 237.
       Step 1 done: Redis in `docker-compose.yml`, `REDIS_URL` in `env.js`.
-      Step 2 done: BullMQ queue and a separate worker. Still to do: the large repo test
-- [ ] D: database for repos, chat sessions and messages (PostgreSQL + Prisma recommended, not decided)
+      Step 2 done: BullMQ queue and a separate worker. The crash test
+      passed. Still to do: the large repo test
+- [ ] D: database for repos, chat sessions and messages (PostgreSQL, `pg`, `node-pg-migrate`).
+      Step 1 done: PostgreSQL in `docker-compose.yml`, tables, migration, queries. Not used yet
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI
 - [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
@@ -135,6 +145,16 @@ Both are done:
   are stored before old ones are deleted, so a failure never loses stored vectors. Vectors embedded
   just before a failure are not stored yet, so a retry embeds those again.
 - When a worker starts, it deletes clones over 24 hours old whose process is no longer running.
+
+### Phase D design
+- Decided: the `pg` driver with plain SQL, and `node-pg-migrate` with SQL files. Not Prisma, because
+  Prisma 8 needs TypeScript, and the only plain JavaScript generator in Prisma 7 is deprecated.
+  Three tables do not justify adding TypeScript to this backend.
+- `repos`: the id is `owner/repo` in lowercase, the same as `repoId` in Qdrant.
+- `chat_sessions`: random UUIDs, because there are no accounts and the id is the only protection.
+- `messages`: `sources` and `tool_calls` are JSON arrays. Order by `id`, not by time.
+- Deleting a session deletes its messages. A repo that has chats cannot be deleted.
+- `DATABASE_URL` defaults to the local database, so `.env` does not need it.
 
 ### Free tier daily limits
 - Embeddings: 1,000 chunks a day. Chat uses the same quota: one per question, plus one per

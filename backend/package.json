@@ -8,6 +8,8 @@
     "dev": "nodemon src/app.js",
     "worker": "node src/worker.js",
     "worker:dev": "nodemon --signal SIGTERM src/worker.js",
+    "migrate": "node scripts/migrate.mjs up",
+    "migrate:undo": "node scripts/migrate.mjs down",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -23,6 +25,8 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.6",
     "ioredis": "^6.2.0",
+    "node-pg-migrate": "^9.0.1",
+    "pg": "^8.23.1",
     "simple-git": "^4.3.0"
   },
   "devDependencies": {
