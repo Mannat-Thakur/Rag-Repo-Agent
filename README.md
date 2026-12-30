@@ -12,6 +12,8 @@ The backend works today as a JSON API. There is no user interface yet.
 2. **Retrieve:** a question is matched against that repo's chunks by meaning.
 3. **Answer:** an agent reads the best matches. If they are not enough, it can
    search again, list files or read exact lines, then it answers with citations.
+4. **Follow up:** chats are saved. A question like "where is it used?" is first rewritten
+   to make sense on its own, so the search can find the right code.
 
 Each citation links to the commit that was indexed, so the lines still match
 after the repo changes.
@@ -74,8 +76,7 @@ npm run worker
 - Public GitHub repos only, up to 500 files and 800 chunks. Files over 200 KB are skipped.
   Change the chunk limit with `MAX_CHUNKS_PER_REPO`.
 - One repo is ingested at a time. Others wait in the queue.
-- Chats are saved, but each question is still answered on its own: the agent does not see
-  earlier messages.
+- Follow-up questions use only the last 3 questions and answers of a chat.
 - There are no user accounts. Anyone who has a chat's `sessionId` can read or delete it.
 
 ## Planned

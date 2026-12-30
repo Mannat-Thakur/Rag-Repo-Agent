@@ -7,7 +7,7 @@ This page describes what is built. Everything else is under [Planned](#planned).
 ```text
 POST /ingest -> job queue in Redis -> worker
 worker       -> clone -> filter files -> chunk -> embed -> store in Qdrant
-POST /chat   -> check repo and session -> embed question -> search Qdrant -> relevance gate
+POST /chat   -> check repo and session -> rewrite follow-up -> embed question -> search Qdrant -> relevance gate
              -> agent -> save chat -> cited answer
 ```
 
@@ -45,11 +45,15 @@ How the queue behaves:
 
 ## Answering questions
 
-1. **Retrieve** (`chat.service.js`): finds the 6 chunks closest to the question,
+1. **Rewrite follow-ups** (`followup.service.js`): "where is it checked?" does not
+   contain the words that would find the code. If the chat already has messages, the
+   model first rewrites the question to make sense on its own. If that fails or takes
+   over 10 seconds, the original question is used.
+2. **Retrieve** (`chat.service.js`): finds the 6 chunks closest to the question,
    within one repo.
-2. **Relevance gate** (`chat.service.js`): drops chunks scoring under 0.58. If none
+3. **Relevance gate** (`chat.service.js`): drops chunks scoring under 0.58. If none
    are left, it says so without calling the chat model.
-3. **Agent loop** (`agent.service.js`): the model answers, or asks for a tool. The
+4. **Agent loop** (`agent.service.js`): the model answers, or asks for a tool. The
    backend runs the tool and calls the model again, at most 5 times per question.
    Tools are off on the last call, so it has to answer.
 
@@ -89,7 +93,9 @@ How chats are saved:
 - **After answering**, the question and answer are saved in one transaction, so a chat
   never contains half an exchange. If saving fails, the user still gets the answer.
 
-Saved messages are not sent to the model, so each question is answered on its own.
+For a follow-up, the agent also gets the last 3 questions and answers. Long answers
+are shortened, and old citations are removed because the numbers restart with every
+answer. Only the user's original words are saved, never the rewritten question.
 
 ## Design decisions
 
@@ -118,6 +124,7 @@ Repo content, user input and the model's tool arguments are all untrusted.
 - Symlinks are skipped, so a repo cannot expose files on the server.
 - The backend sets the repo for every tool. The model cannot change it.
 - `read_file` accepts only paths that were indexed.
+- Earlier messages are sent to the model as JSON and treated as data, not instructions.
 - There are no accounts, so a chat is protected only by its random session ID. No
   endpoint lists sessions.
 - Requests are rate limited. Unexpected errors are logged and shown to users as a

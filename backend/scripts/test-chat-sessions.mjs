@@ -74,6 +74,14 @@ mock.module('../src/services/agent.service.js', {
     },
   },
 });
+// Follow-up questions are tested in test-history.mjs; here they must not reach Gemini.
+mock.module('../src/services/followup.service.js', {
+  namedExports: {
+    HISTORY_MESSAGES: 6,
+    buildHistory: () => [],
+    rewriteQuestion: async (question) => question,
+  },
+});
 const { runMigrations } = await import('../src/db/migrate.js');
 await runMigrations({ databaseUrl: testUrl.href, direction: 'up', log: () => {} });
 const { saveRepo } = await import('../src/db/queries.js');

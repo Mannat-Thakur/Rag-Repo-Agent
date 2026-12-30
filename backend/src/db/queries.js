@@ -52,6 +52,18 @@ export const SQL = {
     FROM messages
     WHERE session_id = $1
     ORDER BY id`,
+
+  // The newest $2 messages, oldest first: take them from the end, then turn them around.
+  recentMessages: `
+    SELECT role, content
+    FROM (
+      SELECT id, role, content
+      FROM messages
+      WHERE session_id = $1
+      ORDER BY id DESC
+      LIMIT $2
+    ) AS recent
+    ORDER BY id`,
 };
 
 const firstRow = (result) => result.rows[0] ?? null;
@@ -113,6 +125,10 @@ export async function saveExchange({ sessionId, repoId, question, answer, source
     // After an error, close the connection: PostgreSQL then undoes the transaction.
     client.release(failed);
   }
+}
+
+export async function recentMessages(sessionId, limit) {
+  return (await pool.query(SQL.recentMessages, [sessionId, limit])).rows;
 }
 
 export async function listMessages(sessionId) {

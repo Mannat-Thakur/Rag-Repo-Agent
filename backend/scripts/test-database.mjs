@@ -74,6 +74,8 @@ try {
   assert.deepEqual(
     messages.map((m) => [m.role, m.content, m.sources, m.toolCalls]),
     [['user', attack, [], []], ['assistant', 'Answer [1]', sources, toolCalls]]);
+  assert.deepEqual((await db.recentMessages(session.id, 1)).map((m) => m.content), ['Answer [1]']);
+  assert.deepEqual((await db.recentMessages(session.id, 6)).map((m) => m.role), ['user', 'assistant']);
   console.log('ok: messages come back in order with their JSON, and SQL in a question is just text');
 
   // relations

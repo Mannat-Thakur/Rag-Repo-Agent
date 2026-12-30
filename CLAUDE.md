@@ -37,6 +37,8 @@ node --experimental-test-module-mocks scripts/test-reingest.mjs # real Qdrant, f
 node scripts/test-clone-cleanup.mjs # temp folder only, offline
 node scripts/test-database.mjs   # real PostgreSQL, separate test database
 node --experimental-test-module-mocks scripts/test-chat-sessions.mjs # real PostgreSQL and Redis, fake agent
+node --experimental-test-module-mocks scripts/test-history.mjs # fake Gemini server, offline
+node scripts/test-followup.mjs   # real Gemini, 3 questions. Needs expressjs/morgan ingested
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
@@ -62,6 +64,8 @@ Express 5, plain JavaScript, ES modules. In `backend/src/services/`:
 - `ingest-queue.service.js`: BullMQ queue, used by the API to add jobs and read their status
 - `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, hand the rest to the agent.
   Also checks the session and saves the chat
+- `followup.service.js`: prepares the chat history and rewrites follow-up questions
+- `citations.js`: puts citations in one format, and removes them from the history
 - `agent.service.js`: the agent loop, numbered sources and the final answer with citations
 - `agent-tools.service.js`: the agent's read-only tools
 
@@ -99,9 +103,10 @@ Both are done:
       Step 1 done: Redis in `docker-compose.yml`, `REDIS_URL` in `env.js`.
       Step 2 done: BullMQ queue and a separate worker. The crash test
       passed. Still to do: the large repo test
-- [ ] D: database for repos, chat sessions and messages (PostgreSQL, `pg`, `node-pg-migrate`).
+- [x] D: database for repos, chat sessions and messages (PostgreSQL, `pg`, `node-pg-migrate`).
       Step 1 done: PostgreSQL in `docker-compose.yml`, tables, migration, queries.
-      Step 2 done: chats are saved, loaded and deleted through the API
+      Step 2 done: chats are saved, loaded and deleted through the API.
+      Step 3 done: follow-up questions
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI
 - [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
@@ -166,13 +171,20 @@ Both are done:
   only saving fails, the user still gets the answer. `sessionId` is then `null` for a new chat.
 - An unknown session and a session of another repo give the same 404. Never add a route that lists
   sessions: knowing the id is the only protection.
-- Saved messages are not sent to the model yet, so it does not remember earlier questions.
+- Follow-ups: if the session has messages, one extra model call rewrites the question so it makes
+  sense on its own. The search uses the rewrite. The agent gets the original, the rewrite and the
+  history. A first question skips this.
+- History is the last 3 exchanges, answers cut to 1,500 characters, without old citations, because
+  their numbers restart with every answer. It is sent as JSON and treated as untrusted data.
+- The rewrite gets one attempt of 10 seconds. If it fails, the original question is used. Only the
+  user's original words are saved.
 - `DATABASE_URL` defaults to the local database, so `.env` does not need it.
 
 ### Free tier daily limits
 - Embeddings: 1,000 chunks a day. Chat uses the same quota: one per question, plus one per
   `search_code` call.
-- Chat: 500 calls a day on `gemini-3.5-flash-lite`. One question can use up to 5.
+- Chat: 500 calls a day on `gemini-3.5-flash-lite`. One question can use up to 5, or 6
+  for a follow-up.
 
 ### Phase E notes
 - Delete the placeholder `frontend/` folder and generate a new Next.js app.

@@ -4,10 +4,16 @@ import {
   getRepo,
   getSession,
   listMessages,
+  recentMessages,
   saveExchange,
 } from "../db/queries.js";
 import { runAgent } from "./agent.service.js";
 import { embedQuery } from "./embedding.service.js";
+import {
+  buildHistory,
+  HISTORY_MESSAGES,
+  rewriteQuestion,
+} from "./followup.service.js";
 import { searchChunks } from "./vectorstore.service.js";
 
 const TOP_K = 6;
@@ -24,12 +30,18 @@ export class ChatError extends Error {}
 export class ChatUnavailableError extends Error {}
 
 // Retrieve relevant chunks, then let the agent write a grounded, cited answer.
-export async function answerQuestion(repoId, question) {
+// For a follow-up, the search uses standaloneQuestion: a question like "where is it
+// used?" does not contain the words that would find the right code.
+export async function answerQuestion(
+  repoId,
+  question,
+  { standaloneQuestion = question, history = [] } = {},
+) {
   if (!config.geminiChatModel) {
     throw new Error("GEMINI_CHAT_MODEL is not set in backend/.env");
   }
 
-  const queryVector = await embedQuery(question);
+  const queryVector = await embedQuery(standaloneQuestion);
   const found = await searchChunks(repoId, queryVector, TOP_K);
 
   if (found.length === 0) {
@@ -49,7 +61,13 @@ export async function answerQuestion(repoId, question) {
     };
   }
 
-  return runAgent({ repoId, question, excerpts: results });
+  return runAgent({
+    repoId,
+    question,
+    standaloneQuestion,
+    history,
+    excerpts: results,
+  });
 }
 
 // PostgreSQL rejects anything that is not a UUID with an error, so check first.
@@ -59,15 +77,25 @@ async function findSession(sessionId) {
 }
 
 // Answer a question and save it. Without a sessionId, this starts a new chat.
-export async function chatWithRepo({ repoId, sessionId = null, question }) {
+// onRewrite lets a script see the rewritten question.
+export async function chatWithRepo({
+  repoId,
+  sessionId = null,
+  question,
+  onRewrite = () => {},
+}) {
   // Check the database first: if it is down, we stop before using Gemini quota.
   let repo;
   let session;
+  let history = [];
   try {
     [repo, session] = await Promise.all([
       getRepo(repoId),
       sessionId === null ? null : findSession(sessionId),
     ]);
+    if (repo && session?.repoId === repoId) {
+      history = buildHistory(await recentMessages(session.id, HISTORY_MESSAGES));
+    }
   } catch (err) {
     throw new ChatUnavailableError("PostgreSQL is unavailable", { cause: err });
   }
@@ -83,8 +111,12 @@ export async function chatWithRepo({ repoId, sessionId = null, question }) {
     throw new ChatError("Chat session not found");
   }
 
-  const result = await answerQuestion(repoId, question);
+  // The first question of a chat has no history and costs no extra model call.
+  const standaloneQuestion = await rewriteQuestion(question, history);
+  if (history.length > 0) onRewrite(standaloneQuestion);
+  const result = await answerQuestion(repoId, question, { standaloneQuestion, history });
 
+  // Save the user's own words, not the rewritten question.
   // The answer is already paid for, so a failure to save must not lose it.
   let savedId = session?.id ?? null;
   try {

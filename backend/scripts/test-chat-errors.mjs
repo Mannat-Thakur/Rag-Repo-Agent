@@ -55,6 +55,7 @@ mock.module('../src/db/queries.js', {
     getSession: async () => null,
     saveExchange: async () => 'saved-session',
     listMessages: async () => [],
+    recentMessages: async () => [],
     deleteSession: async () => false,
   },
 });
