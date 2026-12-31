@@ -1,4 +1,4 @@
-import { deleteChat, loadChat } from '../services/chat.service.js';
+import { deleteChat, loadChat } from '../services/chat.service.ts';
 
 const NOT_FOUND = { error: 'Chat session not found' };
 

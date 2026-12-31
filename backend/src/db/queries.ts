@@ -1,4 +1,5 @@
 import type { PoolClient, QueryResult, QueryResultRow } from 'pg';
+import type { ChatAnswer, Source, ToolCall } from '../types.ts';
 import { pool } from './pool.ts';
 
 // The shape of the data in the tables. TypeScript trusts these and cannot look into
@@ -20,23 +21,6 @@ export interface ChatSession {
 
 export type Role = 'user' | 'assistant';
 
-// One numbered source of an answer.
-export interface Source {
-  n: number;
-  relativePath: string;
-  startLine: number;
-  endLine: number;
-  score: number | null; // null when the lines came from read_file
-  url: string;
-}
-
-// One tool the agent used. The model writes the arguments, so they can be anything.
-export interface ToolCall {
-  name: string;
-  args: Record<string, unknown>;
-  error?: string; // only there if the tool failed
-}
-
 export interface Message {
   id: string; // bigint: pg returns it as text, because it can be too large for a number
   role: Role;
@@ -47,7 +31,7 @@ export interface Message {
 }
 
 // What the functions below take as input.
-interface IngestedRepo {
+export interface IngestedRepo {
   repoId: string;
   commitSha: string;
   files: number;
@@ -62,13 +46,11 @@ interface NewMessage {
   toolCalls?: ToolCall[];
 }
 
-interface Exchange {
+// A question with everything the agent returned for it.
+interface Exchange extends ChatAnswer {
   sessionId: string | null; // null starts a new session
   repoId: string;
   question: string;
-  answer: string;
-  sources: Source[];
-  toolCalls: ToolCall[];
 }
 
 // Anything that can run a query: the pool, or the client of a running transaction.

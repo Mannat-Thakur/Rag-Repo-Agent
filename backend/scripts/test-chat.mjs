@@ -1,4 +1,4 @@
-import { answerQuestion } from '../src/services/chat.service.js';
+import { answerQuestion } from '../src/services/chat.service.ts';
 
 const repoId = 'mannat-thakur/rag-repo-agent';
 const questions = [

@@ -1,5 +1,7 @@
-import { embedQuery } from './embedding.service.js';
-import { getIndexedFiles, searchChunks } from './vectorstore.service.js';
+import type { FunctionDeclaration } from '@google/genai';
+import type { SearchResult } from '../types.ts';
+import { embedQuery } from './embedding.service.ts';
+import { getIndexedFiles, searchChunks } from './vectorstore.service.ts';
 
 const SEARCH_LIMIT = 6;
 const MAX_QUERY_CHARS = 500;
@@ -8,12 +10,29 @@ const MAX_READ_LINES = 200;
 const MAX_READ_CHARS = 12000; // 200 very long lines could still flood the prompt
 const FETCH_TIMEOUT_MS = 10000;
 
+// Code the model may see. Lines from read_file have no score, so it is optional here.
+export type Excerpt = Pick<
+  SearchResult,
+  'relativePath' | 'startLine' | 'endLine' | 'commitSha' | 'content'
+> & { score?: number };
+
+export type ToolResult =
+  | { excerpts: Excerpt[]; totalLines?: number }
+  | { files: string[]; totalMatches: number }
+  | { error: string };
+
+export type RunTool = (name: string | undefined, args: unknown) => Promise<ToolResult>;
+
+// The model writes the arguments, so any of them can be missing or have the wrong
+// type. "unknown" makes TypeScript refuse to use one until we have checked it.
+type ToolArgs = Record<string, unknown>;
+
 // Errors we raise on purpose; their messages are safe to show to the model.
 class ToolError extends Error {}
 
 // What the model is told about each tool. There is no repoId parameter:
 // the model cannot choose which repository it reads.
-export const toolDeclarations = [
+export const toolDeclarations: FunctionDeclaration[] = [
   {
     name: 'search_code',
     description:
@@ -54,16 +73,20 @@ export const toolDeclarations = [
   },
 ];
 
-function parseLine(value, fallback, name) {
+function parseLine(value: unknown, fallback: number, name: string): number {
   if (value === undefined || value === null) return fallback;
-  if (!Number.isInteger(value) || value < 1) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
     throw new ToolError(`${name} must be a whole number, 1 or higher`);
   }
   return value;
 }
 
 // Download one file at the commit that was indexed, so line numbers match.
-async function fetchFileLines(repoId, commitSha, filePath) {
+async function fetchFileLines(
+  repoId: string,
+  commitSha: string,
+  filePath: string,
+): Promise<string[]> {
   const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
   const url = `https://raw.githubusercontent.com/${repoId}/${commitSha}/${encodedPath}`;
   const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
@@ -77,14 +100,14 @@ async function fetchFileLines(repoId, commitSha, filePath) {
 
 // Create the tools for one question. repoId comes from our own code and is
 // fixed here; nothing in the model's arguments can change it.
-export function createAgentTools(repoId) {
-  let indexedFiles; // loaded on first use, then shared by all calls for this question
+export function createAgentTools(repoId: string): RunTool {
+  let indexedFiles: Map<string, string | undefined> | undefined; // loaded on first use, then shared by all calls for this question
   async function loadIndexedFiles() {
     indexedFiles ??= await getIndexedFiles(repoId);
     return indexedFiles;
   }
 
-  const tools = {
+  const tools: Record<string, (args: ToolArgs) => Promise<ToolResult>> = {
     async search_code({ query }) {
       if (typeof query !== 'string' || query.trim() === '' || query.length > MAX_QUERY_CHARS) {
         throw new ToolError(`query is required (max ${MAX_QUERY_CHARS} characters)`);
@@ -124,14 +147,16 @@ export function createAgentTools(repoId) {
       if (requestedEnd < start) throw new ToolError('end_line must not be before start_line');
 
       const lines = await fetchFileLines(repoId, commitSha, path);
-      if (start > lines.length) throw new ToolError(`The file only has ${lines.length} lines`);
+      const firstLine = lines[start - 1]; // lines are counted from 1, the array from 0
+      if (firstLine === undefined) throw new ToolError(`The file only has ${lines.length} lines`);
       const lastAllowed = Math.min(requestedEnd, start + MAX_READ_LINES - 1, lines.length);
 
       // Add whole lines until the size limit; always include at least one.
-      let content = lines[start - 1].slice(0, MAX_READ_CHARS);
+      let content = firstLine.slice(0, MAX_READ_CHARS);
       let end = start;
-      while (end < lastAllowed && content.length + lines[end].length + 1 <= MAX_READ_CHARS) {
-        content += `\n${lines[end]}`;
+      for (const line of lines.slice(start, lastAllowed)) {
+        if (content.length + line.length + 1 > MAX_READ_CHARS) break;
+        content += `\n${line}`;
         end++;
       }
 
@@ -146,8 +171,10 @@ export function createAgentTools(repoId) {
   // Run one tool call. Failures come back as { error } so the model can recover.
   return async function runTool(name, args) {
     try {
-      if (!Object.hasOwn(tools, name)) throw new ToolError(`Unknown tool: ${name}`);
-      return await tools[name](args ?? {});
+      // hasOwn, so a name like "constructor" cannot reach something built into JavaScript
+      const tool = name && Object.hasOwn(tools, name) ? tools[name] : undefined;
+      if (!tool) throw new ToolError(`Unknown tool: ${name}`);
+      return await tool(typeof args === 'object' ? { ...args } : {});
     } catch (err) {
       if (err instanceof ToolError) return { error: err.message };
       console.error(`Tool ${name} failed:`, err);

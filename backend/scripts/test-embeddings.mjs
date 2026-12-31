@@ -1,4 +1,4 @@
-import { embedDocuments, embedQuery } from '../src/services/embedding.service.js';
+import { embedDocuments, embedQuery } from '../src/services/embedding.service.ts';
 
 function cosine(a, b) {
   let dot = 0, na = 0, nb = 0;

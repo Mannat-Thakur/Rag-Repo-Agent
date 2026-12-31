@@ -1,6 +1,6 @@
 // The ingestion worker: a separate process, so slow ingestion never blocks the API.
 // Start it with: npm run worker
-import { deleteOldClones } from './services/github.service.js';
+import { deleteOldClones } from './services/github.service.ts';
 import { startIngestWorker } from './workers/ingest.worker.js';
 
 const SHUTDOWN_LIMIT_MS = 25000; // hosting platforms usually force a stop after about 30s

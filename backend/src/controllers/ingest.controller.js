@@ -1,5 +1,5 @@
-import { addIngestJob, getIngestJob } from '../services/ingest-queue.service.js';
-import { parseRepoUrl } from '../services/ingest.service.js';
+import { addIngestJob, getIngestJob } from '../services/ingest-queue.service.ts';
+import { parseRepoUrl } from '../services/ingest.service.ts';
 
 // Both endpoints only talk to Redis, so any error here means the queue is unavailable.
 function queueUnavailable(res, err) {

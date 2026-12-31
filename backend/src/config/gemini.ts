@@ -8,6 +8,12 @@ if (!config.geminiApiKey) {
 // One shared client for embeddings and generation.
 export const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
 
+// The chat model from .env, checked when it is needed: ingestion works without it.
+export function getChatModel(): string {
+  if (!config.geminiChatModel) throw new Error('GEMINI_CHAT_MODEL is not set in backend/.env');
+  return config.geminiChatModel;
+}
+
 export const GEMINI_BUSY_MESSAGE =
   'The AI service is busy or out of quota. Please try again later.';
 

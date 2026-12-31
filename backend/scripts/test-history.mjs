@@ -39,7 +39,7 @@ process.env.GEMINI_API_KEY = 'fake-key';
 process.env.GEMINI_CHAT_MODEL = 'fake-model';
 process.env.GOOGLE_GEMINI_BASE_URL = `http://127.0.0.1:${fakeGemini.address().port}`;
 
-mock.module('../src/services/vectorstore.service.js', {
+mock.module('../src/services/vectorstore.service.ts', {
   namedExports: {
     searchChunks: async () => [{ relativePath: 'a.js', startLine: 1, endLine: 2, score: 0.9, content: 'code' }],
     getIndexedFiles: async () => new Map(),
@@ -58,7 +58,7 @@ mock.module('../src/db/queries.ts', {
   },
 });
 const { default: chatRoutes } = await import('../src/routes/chat.routes.js');
-const { buildHistory } = await import('../src/services/followup.service.js');
+const { buildHistory } = await import('../src/services/followup.service.ts');
 const app = express().use(express.json()).use('/chat', chatRoutes).listen(0, '127.0.0.1');
 await once(app, 'listening');
 

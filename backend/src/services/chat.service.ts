@@ -1,4 +1,4 @@
-import { config } from "../config/env.ts";
+import { getChatModel } from "../config/gemini.ts";
 import {
   deleteSession,
   getRepo,
@@ -6,15 +6,20 @@ import {
   listMessages,
   recentMessages,
   saveExchange,
+  type ChatSession,
+  type Message,
+  type Repo,
 } from "../db/queries.ts";
-import { runAgent } from "./agent.service.js";
-import { embedQuery } from "./embedding.service.js";
+import type { ChatAnswer } from "../types.ts";
+import { runAgent } from "./agent.service.ts";
+import { embedQuery } from "./embedding.service.ts";
 import {
   buildHistory,
   HISTORY_MESSAGES,
   rewriteQuestion,
-} from "./followup.service.js";
-import { searchChunks } from "./vectorstore.service.js";
+  type HistoryEntry,
+} from "./followup.service.ts";
+import { searchChunks } from "./vectorstore.service.ts";
 
 const TOP_K = 6;
 // Chunks scoring below this are treated as unrelated. Calibrated on observed
@@ -22,6 +27,23 @@ const TOP_K = 6;
 const MIN_SCORE = 0.58;
 
 const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+interface ChatRequest {
+  repoId: string;
+  sessionId?: unknown; // sent by the user, checked in findSession
+  question: string;
+  onRewrite?: (standaloneQuestion: string) => void;
+}
+
+// null when the chat could not be saved.
+type SavedChatAnswer = ChatAnswer & { sessionId: string | null };
+
+interface SavedChat {
+  sessionId: string;
+  repoId: string;
+  createdAt: Date;
+  messages: Omit<Message, "id">[];
+}
 
 // Errors we raise on purpose; their messages are safe to show to users.
 export class ChatError extends Error {}
@@ -33,13 +55,14 @@ export class ChatUnavailableError extends Error {}
 // For a follow-up, the search uses standaloneQuestion: a question like "where is it
 // used?" does not contain the words that would find the right code.
 export async function answerQuestion(
-  repoId,
-  question,
-  { standaloneQuestion = question, history = [] } = {},
-) {
-  if (!config.geminiChatModel) {
-    throw new Error("GEMINI_CHAT_MODEL is not set in backend/.env");
-  }
+  repoId: string,
+  question: string,
+  {
+    standaloneQuestion = question,
+    history = [],
+  }: { standaloneQuestion?: string; history?: HistoryEntry[] } = {},
+): Promise<ChatAnswer> {
+  getChatModel(); // stop here if it is not set, before using any quota
 
   const queryVector = await embedQuery(standaloneQuestion);
   const found = await searchChunks(repoId, queryVector, TOP_K);
@@ -71,7 +94,7 @@ export async function answerQuestion(
 }
 
 // PostgreSQL rejects anything that is not a UUID with an error, so check first.
-async function findSession(sessionId) {
+async function findSession(sessionId: unknown): Promise<ChatSession | null> {
   if (typeof sessionId !== "string" || !UUID_PATTERN.test(sessionId)) return null;
   return getSession(sessionId);
 }
@@ -83,11 +106,11 @@ export async function chatWithRepo({
   sessionId = null,
   question,
   onRewrite = () => {},
-}) {
+}: ChatRequest): Promise<SavedChatAnswer> {
   // Check the database first: if it is down, we stop before using Gemini quota.
-  let repo;
-  let session;
-  let history = [];
+  let repo: Repo | null;
+  let session: ChatSession | null;
+  let history: HistoryEntry[] = [];
   try {
     [repo, session] = await Promise.all([
       getRepo(repoId),
@@ -128,7 +151,7 @@ export async function chatWithRepo({
 }
 
 // Load one chat with its messages, or null if there is no such session.
-export async function loadChat(sessionId) {
+export async function loadChat(sessionId: string): Promise<SavedChat | null> {
   const session = await findSession(sessionId);
   if (!session) return null;
   const messages = await listMessages(session.id);
@@ -144,6 +167,6 @@ export async function loadChat(sessionId) {
 }
 
 // Returns true if the session existed.
-export async function deleteChat(sessionId) {
+export async function deleteChat(sessionId: string): Promise<boolean> {
   return UUID_PATTERN.test(sessionId) && deleteSession(sessionId);
 }

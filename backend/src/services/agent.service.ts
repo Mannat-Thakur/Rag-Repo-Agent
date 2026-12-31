@@ -1,8 +1,49 @@
-import { FunctionCallingConfigMode } from '@google/genai';
-import { ai } from '../config/gemini.ts';
-import { config } from '../config/env.ts';
-import { createAgentTools, toolDeclarations } from './agent-tools.service.js';
-import { normalizeCitations } from './citations.js';
+import {
+  FunctionCallingConfigMode,
+  type Content,
+  type FunctionCall,
+  type GenerateContentConfig,
+  type GenerateContentResponse,
+} from '@google/genai';
+import { ai, getChatModel } from '../config/gemini.ts';
+import type { ChatAnswer, Source, ToolCall } from '../types.ts';
+import {
+  createAgentTools,
+  toolDeclarations,
+  type Excerpt,
+  type RunTool,
+  type ToolResult,
+} from './agent-tools.service.ts';
+import { normalizeCitations } from './citations.ts';
+import type { HistoryEntry } from './followup.service.ts';
+
+// Gives an excerpt its source number.
+type AddSource = (excerpt: Excerpt) => number;
+
+interface ModelRequest {
+  contents: Content[];
+  config: GenerateContentConfig;
+}
+
+interface AgentInput {
+  repoId: string;
+  question: string;
+  standaloneQuestion?: string; // the question rewritten to make sense on its own
+  history?: HistoryEntry[];
+  excerpts: Excerpt[];
+  // these two can be replaced by fakes in tests
+  generate?: (request: ModelRequest) => Promise<Pick<GenerateContentResponse, 'candidates'>>;
+  runTool?: RunTool;
+}
+
+interface PromptInput {
+  repoId: string;
+  question: string;
+  standaloneQuestion: string;
+  history: HistoryEntry[];
+  excerpts: Excerpt[];
+  add: AddSource;
+}
 
 const MAX_MODEL_CALLS = 5;
 const MAX_TOOL_CALLS_PER_TURN = 5; // the model may ask for several tools at once
@@ -22,7 +63,7 @@ const LAST_CALL_PROMPT = `${SYSTEM_PROMPT}
 - You cannot use tools any more. Answer now with what you have, and say what is missing.`;
 
 // Permalink to the exact lines at the exact commit that was indexed.
-function sourceUrl(repoId, r) {
+function sourceUrl(repoId: string, r: Excerpt): string {
   const ref = r.commitSha ?? 'HEAD'; // chunks indexed before commit links have no SHA
   const filePath = r.relativePath.split('/').map(encodeURIComponent).join('/');
   const lines = r.startLine && r.endLine ? `#L${r.startLine}-L${r.endLine}` : '';
@@ -31,32 +72,40 @@ function sourceUrl(repoId, r) {
 
 // One numbered list for everything the model sees, so [n] always matches
 // `sources`. The same lines seen twice keep their first number.
-function createSourceList(repoId) {
-  const sources = [];
-  const numbers = new Map();
+function createSourceList(repoId: string): { sources: Source[]; add: AddSource } {
+  const sources: Source[] = [];
+  const numbers = new Map<string, number>();
 
-  function add(excerpt) {
+  function add(excerpt: Excerpt): number {
     const { relativePath, startLine, endLine, score } = excerpt;
     const key = `${relativePath}:${startLine}-${endLine}`;
-    if (!numbers.has(key)) {
-      const n = sources.length + 1;
-      numbers.set(key, n);
-      sources.push({
-        n,
-        relativePath,
-        startLine,
-        endLine,
-        score: score ?? null, // read_file has no similarity score
-        url: sourceUrl(repoId, excerpt),
-      });
-    }
-    return numbers.get(key);
+    const existing = numbers.get(key);
+    if (existing !== undefined) return existing;
+
+    const n = sources.length + 1;
+    numbers.set(key, n);
+    sources.push({
+      n,
+      relativePath,
+      startLine,
+      endLine,
+      score: score ?? null, // read_file has no similarity score
+      url: sourceUrl(repoId, excerpt),
+    });
+    return n;
   }
 
   return { sources, add };
 }
 
-function buildPrompt({ repoId, question, standaloneQuestion, history, excerpts, add }) {
+function buildPrompt({
+  repoId,
+  question,
+  standaloneQuestion,
+  history,
+  excerpts,
+  add,
+}: PromptInput): string {
   const context = excerpts
     .map((r) => `[${add(r)}] ${r.relativePath}:${r.startLine}-${r.endLine}\n${r.content}`)
     .join('\n\n---\n\n');
@@ -78,8 +127,8 @@ ${conversation}Question: ${question}${meaning}`;
 }
 
 // Give each excerpt in a tool result its source number before the model sees it.
-function numberExcerpts(result, add) {
-  if (!result.excerpts) return result;
+function numberExcerpts(result: ToolResult, add: AddSource) {
+  if (!('excerpts' in result)) return result;
   return {
     ...result,
     excerpts: result.excerpts.map((r) => ({
@@ -99,30 +148,29 @@ const HTTP_OPTIONS = {
   retryOptions: { attempts: 3, httpStatusCodes: [503] },
 };
 
-const callGemini = ({ contents, config: requestConfig }) =>
+const callGemini = ({ contents, config }: ModelRequest) =>
   ai.models.generateContent({
-    model: config.geminiChatModel,
+    model: getChatModel(),
     contents,
-    config: { ...requestConfig, httpOptions: HTTP_OPTIONS },
+    config: { ...config, httpOptions: HTTP_OPTIONS },
   });
 
 // The agent loop: ask the model, run the tools it requests, repeat until it answers.
-// `generate` and `runTool` can be replaced by fakes in tests.
 export async function runAgent({
   repoId,
   question,
-  standaloneQuestion = question, // the question rewritten to make sense on its own
+  standaloneQuestion = question,
   history = [],
   excerpts,
   generate = callGemini,
   runTool = createAgentTools(repoId),
-}) {
+}: AgentInput): Promise<ChatAnswer> {
   const { sources, add } = createSourceList(repoId);
-  const toolCalls = [];
+  const toolCalls: ToolCall[] = [];
   const prompt = buildPrompt({ repoId, question, standaloneQuestion, history, excerpts, add });
-  const contents = [{ role: 'user', parts: [{ text: prompt }] }];
+  const contents: Content[] = [{ role: 'user', parts: [{ text: prompt }] }];
 
-  async function runCall(call, allowed) {
+  async function runCall(call: FunctionCall, allowed: boolean): Promise<ToolResult> {
     if (!allowed) {
       return { error: `At most ${MAX_TOOL_CALLS_PER_TURN} tool calls are allowed at once` };
     }
@@ -134,7 +182,8 @@ export async function runAgent({
     }
   }
 
-  for (let callNumber = 1; callNumber <= MAX_MODEL_CALLS; callNumber++) {
+  // This always ends: the last allowed call returns, whatever the model says.
+  for (let callNumber = 1; ; callNumber++) {
     const isLastCall = callNumber === MAX_MODEL_CALLS;
     const response = await generate({
       contents,
@@ -151,10 +200,11 @@ export async function runAgent({
     });
 
     const candidate = response.candidates?.[0];
-    const parts = candidate?.content?.parts ?? [];
-    const calls = parts.filter((p) => p.functionCall).map((p) => p.functionCall);
+    const content = candidate?.content;
+    const parts = content?.parts ?? [];
+    const calls = parts.map((p) => p.functionCall).filter((call) => call != null);
 
-    if (calls.length === 0 || isLastCall) {
+    if (!content || calls.length === 0 || isLastCall) {
       const answer = parts
         .filter((p) => p.text && !p.thought)
         .map((p) => p.text)
@@ -164,26 +214,29 @@ export async function runAgent({
     }
 
     // Send the model's turn back unchanged: it carries thought signatures.
-    contents.push(candidate.content);
+    contents.push(content);
 
     const results = await Promise.all(
-      calls.map((call, i) => runCall(call, i < MAX_TOOL_CALLS_PER_TURN)),
+      calls.map(async (call, i) => ({
+        call,
+        result: await runCall(call, i < MAX_TOOL_CALLS_PER_TURN),
+      })),
     );
     // Number the results in request order, after all tools have finished.
     contents.push({
       role: 'user',
-      parts: calls.map((call, i) => {
-        const result = results[i];
+      parts: results.map(({ call, result }) => {
+        const failed = 'error' in result;
         toolCalls.push({
-          name: call.name,
+          name: call.name ?? 'unknown',
           args: call.args ?? {},
-          ...(result.error && { error: result.error }),
+          ...(failed && { error: result.error }),
         });
         return {
           functionResponse: {
             id: call.id,
             name: call.name,
-            response: result.error ? result : { output: numberExcerpts(result, add) },
+            response: failed ? result : { output: numberExcerpts(result, add) },
           },
         };
       }),

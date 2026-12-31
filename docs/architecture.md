@@ -14,8 +14,9 @@ POST /chat   -> check repo and session -> rewrite follow-up -> embed question ->
 The backend has two processes: an Express 5 API and an ingestion worker. The
 code for each step is in `backend/src/services/`.
 
-The code is moving from JavaScript to TypeScript, one folder at a time. So far `src/config/`
-and `src/db/` are converted.
+The code is moving from JavaScript to TypeScript, one folder at a time. So far `src/config/`,
+`src/db/` and most of `src/services/` are converted. Types that several services share are
+in `src/types.ts`.
 
 ## Ingestion
 
@@ -23,15 +24,15 @@ and `src/db/` are converted.
 the job ID. `GET /ingest/:jobId` reports progress. The worker (`src/worker.js`)
 takes one job at a time:
 
-1. **Clone** (`github.service.js`): a shallow clone, which fetches only the latest
+1. **Clone** (`github.service.ts`): a shallow clone, which fetches only the latest
    commit. The commit SHA is saved with every chunk.
-2. **Filter** (`github.service.js`): keeps code, docs and config files. It skips
+2. **Filter** (`github.service.ts`): keeps code, docs and config files. It skips
    symlinks, lockfiles, folders such as `node_modules`, and files over 200 KB.
-3. **Chunk** (`chunking.service.js`): splits files by lines into chunks of up to
+3. **Chunk** (`chunking.service.ts`): splits files by lines into chunks of up to
    700 characters, preferring to cut at blank lines. A small overlap keeps context
    between chunks. Chunking does not parse functions or classes.
-4. **Embed** (`embedding.service.js`): `gemini-embedding-001`, 3,072 dimensions.
-5. **Store** (`vectorstore.service.js`): one Qdrant collection for all repos. Each
+4. **Embed** (`embedding.service.ts`): `gemini-embedding-001`, 3,072 dimensions.
+5. **Store** (`vectorstore.service.ts`): one Qdrant collection for all repos. Each
    chunk is stored with its `repoId`, path, line numbers and commit SHA. Ingesting
    a repo again replaces its old chunks, but reuses the vectors of chunks whose
    text has not changed. Only new text is embedded.
@@ -48,19 +49,19 @@ How the queue behaves:
 
 ## Answering questions
 
-1. **Rewrite follow-ups** (`followup.service.js`): "where is it checked?" does not
+1. **Rewrite follow-ups** (`followup.service.ts`): "where is it checked?" does not
    contain the words that would find the code. If the chat already has messages, the
    model first rewrites the question to make sense on its own. If that fails or takes
    over 10 seconds, the original question is used.
-2. **Retrieve** (`chat.service.js`): finds the 6 chunks closest to the question,
+2. **Retrieve** (`chat.service.ts`): finds the 6 chunks closest to the question,
    within one repo.
-3. **Relevance gate** (`chat.service.js`): drops chunks scoring under 0.58. If none
+3. **Relevance gate** (`chat.service.ts`): drops chunks scoring under 0.58. If none
    are left, it says so without calling the chat model.
-4. **Agent loop** (`agent.service.js`): the model answers, or asks for a tool. The
+4. **Agent loop** (`agent.service.ts`): the model answers, or asks for a tool. The
    backend runs the tool and calls the model again, at most 5 times per question.
    Tools are off on the last call, so it has to answer.
 
-The agent has three read-only tools (`agent-tools.service.js`):
+The agent has three read-only tools (`agent-tools.service.ts`):
 
 | Tool | What it does |
 |---|---|

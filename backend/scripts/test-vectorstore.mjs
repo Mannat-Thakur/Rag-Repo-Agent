@@ -1,13 +1,13 @@
 import fs from 'fs';
-import { cloneRepo, listRelevantFiles, cleanupClone } from '../src/services/github.service.js';
-import { chunkFile } from '../src/services/chunking.service.js';
-import { embedDocuments, embedQuery } from '../src/services/embedding.service.js';
+import { cloneRepo, listRelevantFiles, cleanupClone } from '../src/services/github.service.ts';
+import { chunkFile } from '../src/services/chunking.service.ts';
+import { embedDocuments, embedQuery } from '../src/services/embedding.service.ts';
 import {
   ensureCollection,
   deleteRepoVectors,
   upsertChunks,
   searchChunks,
-} from '../src/services/vectorstore.service.js';
+} from '../src/services/vectorstore.service.ts';
 
 const REPO_ID = 'expressjs/express';
 

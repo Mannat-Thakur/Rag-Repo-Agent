@@ -40,7 +40,7 @@ process.env.GEMINI_CHAT_MODEL = 'fake-model';
 process.env.GOOGLE_GEMINI_BASE_URL = urlOf(fakeGemini);
 
 const chunk = { relativePath: 'a.js', startLine: 1, endLine: 2, commitSha: 'abc', score: 0.7, content: 'x' };
-mock.module('../src/services/vectorstore.service.js', {
+mock.module('../src/services/vectorstore.service.ts', {
   namedExports: {
     searchChunks: async (_repoId, [flag]) => {
       if (flag === 1) throw Object.assign(new Error('raw Qdrant detail'), { status: 503 });

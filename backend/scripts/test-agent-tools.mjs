@@ -1,7 +1,7 @@
 // Uses Qdrant, GitHub and one Gemini embedding call (no chat model calls).
 // Ingest the repo first.
 import assert from 'node:assert/strict';
-import { createAgentTools } from '../src/services/agent-tools.service.js';
+import { createAgentTools } from '../src/services/agent-tools.service.ts';
 
 // Record requests for repo files, to prove refused paths never reach GitHub.
 const githubRequests = [];
@@ -13,7 +13,7 @@ globalThis.fetch = (input, init) => {
 };
 
 const runTool = createAgentTools('mannat-thakur/rag-repo-agent');
-const KNOWN_FILE = 'backend/src/services/github.service.js';
+const KNOWN_FILE = 'backend/package.json';
 
 console.log('\n--- list_files ---');
 const all = await runTool('list_files', {});

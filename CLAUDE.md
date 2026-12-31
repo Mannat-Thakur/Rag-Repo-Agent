@@ -55,22 +55,23 @@ There is no automated test suite yet, only the scripts in `backend/scripts/`.
  
 ## Architecture
 Express 5, ES modules. The backend is moving from JavaScript to TypeScript, folder by folder.
-`src/config/` and `src/db/` are TypeScript, the rest is still JavaScript. Node runs the `.ts` files
-directly, so there is no build step. In `backend/src/services/`:
-- `github.service.js`: shallow clone, file filtering, cleanup, commit SHA
-- `chunking.service.js`: line-based chunks (max 700 chars) with exact line numbers
-- `embedding.service.js`: `gemini-embedding-001`, 3072 dimensions, batches of up to 50. Ingestion embeds at
+`src/config/`, `src/db/` and `src/services/` are TypeScript, the rest is still JavaScript. Node runs
+the `.ts` files directly, so there is no build step. `src/types.ts` has the types that several
+services share. In `backend/src/services/`:
+- `github.service.ts`: shallow clone, file filtering, cleanup, commit SHA
+- `chunking.service.ts`: line-based chunks (max 700 chars) with exact line numbers
+- `embedding.service.ts`: `gemini-embedding-001`, 3072 dimensions, batches of up to 50. Ingestion embeds at
   most `EMBED_CHUNKS_PER_MINUTE` chunks (default 80) in any 60 seconds. Chat questions skip that
   queue
-- `vectorstore.service.js`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
-- `ingest.service.js`: validate URL, clone, filter, chunk, embed, delete old data, store
-- `ingest-queue.service.js`: BullMQ queue, used by the API to add jobs and read their status
-- `chat.service.js`: retrieve top 6, drop chunks scoring under 0.58, hand the rest to the agent.
+- `vectorstore.service.ts`: Qdrant Cloud, one collection `repo_chunks`, always filtered by `repoId`
+- `ingest.service.ts`: validate URL, clone, filter, chunk, embed, delete old data, store
+- `ingest-queue.service.ts`: BullMQ queue, used by the API to add jobs and read their status
+- `chat.service.ts`: retrieve top 6, drop chunks scoring under 0.58, hand the rest to the agent.
   Also checks the session and saves the chat
-- `followup.service.js`: prepares the chat history and rewrites follow-up questions
-- `citations.js`: puts citations in one format, and removes them from the history
-- `agent.service.js`: the agent loop, numbered sources and the final answer with citations
-- `agent-tools.service.js`: the agent's read-only tools
+- `followup.service.ts`: prepares the chat history and rewrites follow-up questions
+- `citations.ts`: puts citations in one format, and removes them from the history
+- `agent.service.ts`: the agent loop, numbered sources and the final answer with citations
+- `agent-tools.service.ts`: the agent's read-only tools
 
 Two processes share Redis: the API (`src/app.js`) only adds ingestion jobs, and the worker
 (`src/worker.js`, `src/workers/ingest.worker.js`) runs them.
@@ -98,7 +99,7 @@ The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
 ## Fix first
 Both are done:
 - [x] `listRelevantFiles` skips symlinks, so a malicious repo cannot expose the server's `.env`.
-- [x] `ingest.service.js` throws `IngestError` in all 5 places, so users see the real reason
+- [x] `ingest.service.ts` throws `IngestError` in all 5 places, so users see the real reason
       instead of "internal error".
  
 ## Roadmap
@@ -116,16 +117,19 @@ Both are done:
       Step 3 done: follow-up questions
 - [ ] TypeScript: convert the backend, one folder at a time.
       Step 1 done: strict `tsconfig.json`, `npm run typecheck`, `src/config` and `src/db`.
-      Still to do: services, workers, middleware, controllers, routes, `app.js` and `worker.js`
+      Step 2 in progress: shared types and `src/services`. Only `chunking.service.ts` is left. The
+      owner types it as practice: guide one `TODO(human)` at a time, do not fill them in.
+      Until then the typecheck shows errors in that file only.
+      Still to do: workers, middleware, controllers, routes, `app.js` and `worker.js`
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI
 - [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
 - [ ] H: evaluation (precision@k, latency) and README with architecture diagram
  
 ### Phase B design
-- Done: the three tools, in `agent-tools.service.js`. `createAgentTools(repoId)` fixes the repo and
+- Done: the three tools, in `agent-tools.service.ts`. `createAgentTools(repoId)` fixes the repo and
   returns `runTool(name, args)`.
-- Done: the loop, in `agent.service.js`. `chat.service.js` keeps retrieval and the relevance gate,
+- Done: the loop, in `agent.service.ts`. `chat.service.ts` keeps retrieval and the relevance gate,
   then calls it.
 - Read-only tools: `search_code(query)`, `list_files(prefix)`, `read_file(path, start_line, end_line)`.
 - `read_file` only accepts indexed paths and reads from GitHub at the indexed commit SHA.
@@ -136,7 +140,7 @@ Both are done:
 - Return `toolCalls` in the response. Simple questions should need no tool calls.
 - Decided: keep the 0.58 gate. It is only a cheap first filter, not the final judge. An unrelated
   question can pass it (seen at 0.59), and then the agent declines to answer.
-- Citations always look like `[1][7]`. The prompt asks for it and `agent.service.js` enforces it,
+- Citations always look like `[1][7]`. The prompt asks for it and `agent.service.ts` enforces it,
   leaving code untouched.
 - When Gemini returns 429, 503 or 504, or times out, `/chat` answers 503 with a "busy or out of
   quota" message. A failed ingestion job shows the same message.
@@ -200,7 +204,9 @@ Both are done:
 - Node 24 removes the types and runs the rest. `tsc` only checks, and never writes files.
 - `erasableSyntaxOnly` forbids syntax that needs a build step, such as enums.
 - JavaScript files are not checked (`checkJs` is off), so mistakes there still pass the typecheck.
-- `pool.query<Repo>()` is a promise by us, not a check: TypeScript cannot see the database.
+- `pool.query<Repo>()` is a promise by us, not a check: TypeScript cannot see the database. The two
+  `as` casts in `vectorstore.service.ts` are the same kind of promise about Qdrant.
+- The model's tool arguments are `unknown`, so TypeScript refuses to use them before a real check.
 
 ### Phase E notes
 - Delete the placeholder `frontend/` folder and generate a new Next.js app.

@@ -54,10 +54,10 @@ config.databaseUrl = proxyUrl.href;
 // Fakes for everything that would use Gemini or Qdrant.
 let geminiCalls = 0;
 let duringAnswer = async () => {}; // lets a test change something while the agent works
-mock.module('../src/services/embedding.service.js', {
+mock.module('../src/services/embedding.service.ts', {
   namedExports: { embedQuery: async () => { geminiCalls += 1; return [0]; }, embedDocuments: async () => [] },
 });
-mock.module('../src/services/vectorstore.service.js', {
+mock.module('../src/services/vectorstore.service.ts', {
   namedExports: {
     searchChunks: async () => [{ score: 0.9 }],
     ensureCollection() {}, deleteRepoVectors() {}, getStoredVectors() {}, upsertChunks() {}, getIndexedFiles() {},
@@ -65,7 +65,7 @@ mock.module('../src/services/vectorstore.service.js', {
 });
 const SOURCES = [{ n: 1, relativePath: 'a.js', startLine: 1, endLine: 2, score: 0.9, url: 'https://x' }];
 const TOOL_CALLS = [{ name: 'list_files', args: {} }];
-mock.module('../src/services/agent.service.js', {
+mock.module('../src/services/agent.service.ts', {
   namedExports: {
     runAgent: async ({ question }) => {
       await duringAnswer();
@@ -75,7 +75,7 @@ mock.module('../src/services/agent.service.js', {
   },
 });
 // Follow-up questions are tested in test-history.mjs; here they must not reach Gemini.
-mock.module('../src/services/followup.service.js', {
+mock.module('../src/services/followup.service.ts', {
   namedExports: {
     HISTORY_MESSAGES: 6,
     buildHistory: () => [],
@@ -89,7 +89,7 @@ const { pool } = await import('../src/db/pool.ts');
 const { default: chatRoutes } = await import('../src/routes/chat.routes.js');
 const { default: chatsRoutes } = await import('../src/routes/chats.routes.js');
 const { startIngestWorker } = await import('../src/workers/ingest.worker.js');
-const queue = await import('../src/services/ingest-queue.service.js');
+const queue = await import('../src/services/ingest-queue.service.ts');
 
 const server = express().use(express.json()).use('/chat', chatRoutes).use('/chats', chatsRoutes)
   .listen(0, '127.0.0.1');

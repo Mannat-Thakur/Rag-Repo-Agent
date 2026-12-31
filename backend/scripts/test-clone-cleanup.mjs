@@ -9,7 +9,7 @@ import path from 'node:path';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'clone-cleanup-test-'));
 process.env.TMP_CLONE_DIR = root;
-const { deleteOldClones } = await import('../src/services/github.service.js');
+const { deleteOldClones } = await import('../src/services/github.service.ts');
 
 // one process that is running, and one that has ended
 const running = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);

@@ -1,18 +1,28 @@
 import { config } from '../config/env.ts';
 import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.ts';
-import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.js';
-import { chunkFile } from './chunking.service.js';
-import { embedDocuments } from './embedding.service.js';
+import type { IngestedRepo } from '../db/queries.ts';
+import type { Chunk } from '../types.ts';
+import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.ts';
+import { chunkFile } from './chunking.service.ts';
+import { embedDocuments } from './embedding.service.ts';
 import {
   ensureCollection,
   deleteRepoVectors,
   getStoredVectors,
   upsertChunks,
-} from './vectorstore.service.js';
+} from './vectorstore.service.ts';
+
+// Errors we raise on purpose; their messages are safe to show to users.
 export class IngestError extends Error {}
 
+export type IngestStage = 'cloning' | 'filtering' | 'chunking' | 'embedding' | 'storing' | 'done';
+
+export interface IngestResult extends IngestedRepo {
+  seconds: number;
+}
+
 // The message a user may see when ingestion fails; anything unexpected stays generic.
-export function ingestErrorMessage(err) {
+export function ingestErrorMessage(err: unknown): string {
   if (err instanceof IngestError) return err.message;
   if (isGeminiBusy(err)) return GEMINI_BUSY_MESSAGE;
   return 'Ingestion failed due to an internal error';
@@ -24,12 +34,11 @@ const MAX_FILES = 500;
 
 // Validate untrusted input and rebuild the clone URL ourselves,
 // so nothing the user typed ever reaches `git clone` directly.
-export function parseRepoUrl(repoUrl) {
-  const match = GITHUB_URL_PATTERN.exec(String(repoUrl).trim());
-  if (!match) {
+export function parseRepoUrl(repoUrl: unknown): { repoId: string; cloneUrl: string } {
+  const [, owner, repo] = GITHUB_URL_PATTERN.exec(String(repoUrl).trim()) ?? [];
+  if (!owner || !repo) {
     throw new IngestError('Only public https://github.com/<owner>/<repo> URLs are supported');
   }
-  const [, owner, repo] = match;
   if (/^\.+$/.test(owner) || /^\.+$/.test(repo)) {
     throw new IngestError('Invalid repository name');
   }
@@ -41,7 +50,7 @@ export function parseRepoUrl(repoUrl) {
 
 // One vector per chunk, embedding only text this repo has no vector for yet.
 // The vector depends only on the text, so it stays valid if a chunk moves.
-async function getVectors(repoId, chunks) {
+async function getVectors(repoId: string, chunks: Chunk[]): Promise<number[][]> {
   const texts = chunks.map((c) => c.content);
   const vectors = await getStoredVectors(repoId, texts);
   const reused = texts.filter((text) => vectors.has(text)).length;
@@ -49,17 +58,27 @@ async function getVectors(repoId, chunks) {
   const missing = [...new Set(texts)].filter((text) => !vectors.has(text));
   console.log(`${repoId}: reused ${reused}/${texts.length} chunks, embedding ${missing.length}`);
   const embedded = await embedDocuments(missing);
-  missing.forEach((text, i) => vectors.set(text, embedded[i]));
+  missing.forEach((text, i) => {
+    const vector = embedded[i];
+    if (vector) vectors.set(text, vector);
+  });
 
-  return texts.map((text) => vectors.get(text));
+  return texts.map((text) => {
+    const vector = vectors.get(text);
+    if (!vector) throw new Error('A chunk was not embedded');
+    return vector;
+  });
 }
 
 // Full pipeline: clone -> filter -> chunk -> embed -> store.
 // onProgress(stage) lets a caller (e.g. a job worker) report status.
-export async function ingestRepo(repoUrl, onProgress = () => {}) {
+export async function ingestRepo(
+  repoUrl: string,
+  onProgress: (stage: IngestStage) => void = () => {},
+): Promise<IngestResult> {
   const { repoId, cloneUrl } = parseRepoUrl(repoUrl);
   const startedAt = Date.now();
-  let localPath;
+  let localPath: string | undefined;
 
   try {
     onProgress('cloning');
@@ -67,7 +86,8 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
       localPath = await cloneRepo(cloneUrl);
     } catch (err) {
       // GitHub answers the same way for missing and private repos
-      if (/repository.* not found|could not read Username/i.test(err.message)) {
+      const reason = err instanceof Error ? err.message : '';
+      if (/repository.* not found|could not read Username/i.test(reason)) {
         throw new IngestError('Repository not found. Only public repositories are supported');
       }
       throw err;
@@ -84,8 +104,8 @@ export async function ingestRepo(repoUrl, onProgress = () => {}) {
     }
 
     onProgress('chunking');
-    const chunks = [];
-        for (const file of files) chunks.push(...(await chunkFile(file)));
+    const chunks: Chunk[] = [];
+    for (const file of files) chunks.push(...(await chunkFile(file)));
     for (const chunk of chunks) chunk.metadata.commitSha = commitSha;
     const maxChunks = config.maxChunksPerRepo;
     if (chunks.length > maxChunks) {

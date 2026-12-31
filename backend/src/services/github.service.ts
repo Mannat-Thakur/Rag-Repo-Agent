@@ -2,7 +2,9 @@ import { simpleGit } from "simple-git";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import type { Dirent } from "fs";
 import { config } from "../config/env.ts";
+import type { RepoFile } from "../types.ts";
 
 // Git must fail instead of asking for a password when a repo is missing or
 // private. Nobody can answer the question, and it would block every later job.
@@ -79,7 +81,7 @@ const MAX_FILE_SIZE_BYTES = 200 * 1024;
  * Shallow-clones a public GitHub repo into a unique temp directory.
  * Returns the local path where it was cloned.
  */
-export async function cloneRepo(repoUrl) {
+export async function cloneRepo(repoUrl: string): Promise<string> {
   const cloneId = `${process.pid}-${randomUUID()}`;
   const targetDir = path.resolve(config.tmpCloneDir, cloneId);
 
@@ -101,10 +103,10 @@ export async function cloneRepo(repoUrl) {
  * filtered by extension, ignored folders, ignored filenames and size.
  * relativePath is kept for citations later.
  */
-export async function listRelevantFiles(rootDir) {
-  const results = [];
+export async function listRelevantFiles(rootDir: string): Promise<RepoFile[]> {
+  const results: RepoFile[] = [];
 
-  async function walk(currentDir) {
+  async function walk(currentDir: string): Promise<void> {
     const entries = await fs.readdir(currentDir, { withFileTypes: true });
 
     for (const entry of entries) {
@@ -147,16 +149,21 @@ export async function listRelevantFiles(rootDir) {
 /**
  * Deletes the temp clone once ingestion is done.
  */
-export async function cleanupClone(localPath) {
+export async function cleanupClone(localPath: string): Promise<void> {
   await fs.rm(localPath, { recursive: true, force: true });
 }
 
-function isProcessRunning(pid) {
+// Node's file and process errors carry a code such as "ENOENT".
+function hasErrorCode(err: unknown, code: string): boolean {
+  return err instanceof Error && "code" in err && err.code === code;
+}
+
+function isProcessRunning(pid: number): boolean {
   try {
     process.kill(pid, 0); // signal 0 only checks, it does not stop anything
     return true;
   } catch (err) {
-    return err.code !== "ESRCH"; // no such process; any other error means it exists
+    return !hasErrorCode(err, "ESRCH"); // no such process; any other error means it exists
   }
 }
 
@@ -165,13 +172,13 @@ function isProcessRunning(pid) {
  * deleted if it is over 24 hours old and the process that made it is gone.
  * Call this at startup, before this process makes any clones of its own.
  */
-export async function deleteOldClones() {
+export async function deleteOldClones(): Promise<number> {
   const rootDir = path.resolve(config.tmpCloneDir);
-  let entries;
+  let entries: Dirent[];
   try {
     entries = await fs.readdir(rootDir, { withFileTypes: true });
   } catch (err) {
-    if (err.code === "ENOENT") return 0; // nothing has been cloned yet
+    if (hasErrorCode(err, "ENOENT")) return 0; // nothing has been cloned yet
     throw err;
   }
 
@@ -199,6 +206,6 @@ export async function deleteOldClones() {
  * Returns the commit SHA a clone points at, so citations can link to the
  * exact version of the code that was indexed.
  */
-export async function getHeadSha(localPath) {
+export async function getHeadSha(localPath: string): Promise<string> {
   return (await simpleGit(localPath).revparse(['HEAD'])).trim();
 }

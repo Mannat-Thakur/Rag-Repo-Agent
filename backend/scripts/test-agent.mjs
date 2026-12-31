@@ -1,9 +1,9 @@
 // Real Gemini, Qdrant and GitHub: uses Gemini quota (up to 5 chat calls per question).
 // The free tier allows 5 chat calls per minute, so this waits when it hits that limit.
 // Run one question by number: node scripts/test-agent.mjs 4
-import { answerQuestion } from '../src/services/chat.service.js';
-import { embedQuery } from '../src/services/embedding.service.js';
-import { searchChunks } from '../src/services/vectorstore.service.js';
+import { answerQuestion } from '../src/services/chat.service.ts';
+import { embedQuery } from '../src/services/embedding.service.ts';
+import { searchChunks } from '../src/services/vectorstore.service.ts';
 
 const repoId = 'mannat-thakur/rag-repo-agent';
 const questions = [

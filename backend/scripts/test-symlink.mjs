@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { listRelevantFiles } from '../src/services/github.service.js';
+import { listRelevantFiles } from '../src/services/github.service.ts';
 
 const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'symlink-test-'));
 

@@ -59,9 +59,9 @@ const { default: express } = await import('express');
 const { Queue, Worker } = await import('bullmq');
 const { Redis } = await import('ioredis');
 const { GEMINI_BUSY_MESSAGE } = await import('../src/config/gemini.ts');
-const { IngestError } = await import('../src/services/ingest.service.js');
+const { IngestError } = await import('../src/services/ingest.service.ts');
 const { startIngest, getIngestStatus } = await import('../src/controllers/ingest.controller.js');
-const { closeIngestQueue } = await import('../src/services/ingest-queue.service.js');
+const { closeIngestQueue } = await import('../src/services/ingest-queue.service.ts');
 
 // The real controllers, without the rate limiter (it allows only 10 ingestions an hour).
 const app = express().use(express.json());

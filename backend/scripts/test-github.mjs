@@ -1,4 +1,4 @@
-import { cloneRepo, listRelevantFiles, cleanupClone } from '../src/services/github.service.js';
+import { cloneRepo, listRelevantFiles, cleanupClone } from '../src/services/github.service.ts';
 
 const localPath = await cloneRepo('https://github.com/expressjs/express.git');
 console.log('Cloned to:', localPath);

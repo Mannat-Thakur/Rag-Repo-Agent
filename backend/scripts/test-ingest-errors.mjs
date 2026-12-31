@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mock } from 'node:test';
 import { config } from '../src/config/env.ts';
-import { listRelevantFiles } from '../src/services/github.service.js';
+import { listRelevantFiles } from '../src/services/github.service.ts';
 
 let failures = 0;
 async function check(name, fn) {
@@ -34,7 +34,7 @@ await check('.mjs and .cjs are listed, .png is not', async () => {
 // 2) every user-facing failure is an IngestError with its real message
 let fakeFiles = [];
 let fakeChunks = [];
-mock.module('../src/services/github.service.js', {
+mock.module('../src/services/github.service.ts', {
   namedExports: {
     cloneRepo: async () => 'fake-clone',
     getHeadSha: async () => 'fake-sha',
@@ -42,17 +42,17 @@ mock.module('../src/services/github.service.js', {
     cleanupClone: async () => {},
   },
 });
-mock.module('../src/services/chunking.service.js', {
+mock.module('../src/services/chunking.service.ts', {
   namedExports: { chunkFile: async () => fakeChunks },
 });
-mock.module('../src/services/embedding.service.js', {
+mock.module('../src/services/embedding.service.ts', {
   namedExports: {
     embedDocuments: async () => {
       throw new Error('embedding must not be reached');
     },
   },
 });
-const { ingestRepo, parseRepoUrl, IngestError } = await import('../src/services/ingest.service.js');
+const { ingestRepo, parseRepoUrl, IngestError } = await import('../src/services/ingest.service.ts');
 
 const expectIngestError = (message) => (err) => {
   assert.match(err.message, message);

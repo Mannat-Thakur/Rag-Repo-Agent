@@ -6,10 +6,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { mock } from 'node:test';
-import { listRelevantFiles } from '../src/services/github.service.js';
+import { listRelevantFiles } from '../src/services/github.service.ts';
 import {
   deleteRepoVectors, getIndexedFiles, getStoredVectors, searchChunks,
-} from '../src/services/vectorstore.service.js';
+} from '../src/services/vectorstore.service.ts';
 
 const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'reingest-test-'));
 let files = {}; // the current content of the fake repo
@@ -24,7 +24,7 @@ function vectorFor(text) {
   return vector;
 }
 
-mock.module('../src/services/github.service.js', {
+mock.module('../src/services/github.service.ts', {
   namedExports: {
     listRelevantFiles, // the real one
     cloneRepo: async () => {
@@ -37,7 +37,7 @@ mock.module('../src/services/github.service.js', {
     cleanupClone: (dir) => fs.rm(dir, { recursive: true, force: true }),
   },
 });
-mock.module('../src/services/embedding.service.js', {
+mock.module('../src/services/embedding.service.ts', {
   namedExports: {
     embedDocuments: async (texts) => {
       if (failEmbedding) throw new Error('embedding failed');
@@ -46,7 +46,7 @@ mock.module('../src/services/embedding.service.js', {
     },
   },
 });
-const { ingestRepo } = await import('../src/services/ingest.service.js');
+const { ingestRepo } = await import('../src/services/ingest.service.ts');
 
 const logs = [];
 const realLog = console.log;

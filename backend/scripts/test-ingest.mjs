@@ -1,6 +1,6 @@
-import { ingestRepo, parseRepoUrl } from '../src/services/ingest.service.js';
-import { embedQuery } from '../src/services/embedding.service.js';
-import { searchChunks } from '../src/services/vectorstore.service.js';
+import { ingestRepo, parseRepoUrl } from '../src/services/ingest.service.ts';
+import { embedQuery } from '../src/services/embedding.service.ts';
+import { searchChunks } from '../src/services/vectorstore.service.ts';
 
 // 1) input validation must reject unsafe URLs
 for (const bad of ['file:///etc/passwd', 'https://example.com/a/b', 'https://github.com/../x']) {

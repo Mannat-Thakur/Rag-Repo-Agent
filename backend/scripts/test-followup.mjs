@@ -1,7 +1,7 @@
 // Real Gemini, Qdrant and PostgreSQL: uses Gemini quota (up to 17 chat calls, usually far fewer).
 // Ingest https://github.com/expressjs/morgan first, through POST /ingest.
 import { pool } from '../src/db/pool.ts';
-import { chatWithRepo, deleteChat, loadChat } from '../src/services/chat.service.js';
+import { chatWithRepo, deleteChat, loadChat } from '../src/services/chat.service.ts';
 
 const repoId = 'expressjs/morgan';
 const questions = [

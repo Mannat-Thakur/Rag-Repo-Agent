@@ -1,6 +1,6 @@
 // Offline: a fake model and fake tools, so no Gemini, Qdrant or GitHub calls.
 import assert from 'node:assert/strict';
-import { runAgent } from '../src/services/agent.service.js';
+import { runAgent } from '../src/services/agent.service.ts';
 
 const chunk = (relativePath, startLine, endLine) => ({
   relativePath, startLine, endLine, commitSha: 'abc123', score: 0.7, content: `code of ${relativePath}`,

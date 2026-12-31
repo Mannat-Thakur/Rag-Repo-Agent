@@ -3,8 +3,8 @@ import { config } from '../config/env.ts';
 import { isPermanentGeminiError } from '../config/gemini.ts';
 import { createRedis } from '../config/redis.ts';
 import { saveRepo } from '../db/queries.ts';
-import { toFailedReason } from '../services/ingest-queue.service.js';
-import { IngestError, ingestErrorMessage, ingestRepo } from '../services/ingest.service.js';
+import { toFailedReason } from '../services/ingest-queue.service.ts';
+import { IngestError, ingestErrorMessage, ingestRepo } from '../services/ingest.service.ts';
 
 // Trying again cannot fix these.
 const isPermanent = (err) => err instanceof IngestError || isPermanentGeminiError(err);

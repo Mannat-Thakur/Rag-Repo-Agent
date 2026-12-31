@@ -1,6 +1,6 @@
 // Read-only: queries Qdrant, makes no Gemini calls. Ingest the repo first.
 import assert from 'node:assert/strict';
-import { listRepoFiles } from '../src/services/vectorstore.service.js';
+import { listRepoFiles } from '../src/services/vectorstore.service.ts';
 
 const repoId = 'mannat-thakur/rag-repo-agent';
 
@@ -8,7 +8,7 @@ const files = await listRepoFiles(repoId);
 console.log(`${files.length} files indexed for ${repoId}:`);
 for (const file of files) console.log(' -', file);
 
-assert.ok(files.includes('backend/src/services/github.service.js'), 'expected file is missing');
+assert.ok(files.includes('backend/package.json'), 'expected file is missing');
 assert.equal(new Set(files).size, files.length, 'paths must be unique');
 console.log('ok: known file present, no duplicates');
 

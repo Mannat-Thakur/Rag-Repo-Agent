@@ -1,5 +1,5 @@
-import { cloneRepo, listRelevantFiles, cleanupClone } from '../src/services/github.service.js';
-import { chunkFile } from '../src/services/chunking.service.js';
+import { cloneRepo, listRelevantFiles, cleanupClone } from '../src/services/github.service.ts';
+import { chunkFile } from '../src/services/chunking.service.ts';
 
 const localPath = await cloneRepo('https://github.com/expressjs/express.git');
 const files = await listRelevantFiles(localPath);
