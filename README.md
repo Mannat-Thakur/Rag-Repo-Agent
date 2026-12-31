@@ -23,7 +23,7 @@ behind it.
 
 ## Tech stack
 
-- **Backend:** Node.js, Express 5, JavaScript (ES modules)
+- **Backend:** Node.js, Express 5, moving from JavaScript to TypeScript (no build step)
 - **Job queue:** BullMQ + Redis
 - **Database:** PostgreSQL with plain SQL (`pg`, `node-pg-migrate`)
 - **Vector database:** Qdrant Cloud
@@ -31,7 +31,7 @@ behind it.
 
 ## Run it locally
 
-You need Node.js, Git, Docker (for Redis and PostgreSQL), a Qdrant database and a Gemini API key.
+You need Node.js 24, Git, Docker (for Redis and PostgreSQL), a Qdrant database and a Gemini API key.
 
 Create `backend/.env`:
 

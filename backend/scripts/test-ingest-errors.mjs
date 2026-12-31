@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { mock } from 'node:test';
-import { config } from '../src/config/env.js';
+import { config } from '../src/config/env.ts';
 import { listRelevantFiles } from '../src/services/github.service.js';
 
 let failures = 0;

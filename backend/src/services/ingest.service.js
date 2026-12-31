@@ -1,5 +1,5 @@
-import { config } from '../config/env.js';
-import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.js';
+import { config } from '../config/env.ts';
+import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.ts';
 import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.js';
 import { chunkFile } from './chunking.service.js';
 import { embedDocuments } from './embedding.service.js';

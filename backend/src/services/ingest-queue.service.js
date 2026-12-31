@@ -1,8 +1,8 @@
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { Queue } from 'bullmq';
-import { config } from '../config/env.js';
-import { createRedis } from '../config/redis.js';
+import { config } from '../config/env.ts';
+import { createRedis } from '../config/redis.ts';
 
 const REDIS_TIMEOUT_MS = 2000; // someone is waiting for the HTTP response
 const JOB_ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

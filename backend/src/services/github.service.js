@@ -2,7 +2,7 @@ import { simpleGit } from "simple-git";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
-import { config } from "../config/env.js";
+import { config } from "../config/env.ts";
 
 // Git must fail instead of asking for a password when a repo is missing or
 // private. Nobody can answer the question, and it would block every later job.

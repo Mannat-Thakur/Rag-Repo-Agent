@@ -1,4 +1,4 @@
-import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.js';
+import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.ts';
 import { ChatError, ChatUnavailableError, chatWithRepo } from '../services/chat.service.js';
 
 const REPO_ID_PATTERN = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;

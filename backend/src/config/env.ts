@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-function positiveInteger(name, fallback) {
+function positiveInteger(name: string, fallback: number): number {
   const value = Number(process.env[name] || fallback);
   if (!Number.isInteger(value) || value < 1) {
     throw new Error(`${name} must be a whole number, 1 or higher`);

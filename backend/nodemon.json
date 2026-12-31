@@ -1,4 +1,4 @@
 {
   "watch": ["src"],
-  "ext": "js,json"
+  "ext": "js,ts,json"
 }

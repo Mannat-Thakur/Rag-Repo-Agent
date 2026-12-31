@@ -49,7 +49,7 @@ mock.module('../src/services/vectorstore.service.js', {
     getIndexedFiles: async () => new Map(),
   },
 });
-mock.module('../src/db/queries.js', {
+mock.module('../src/db/queries.ts', {
   namedExports: {
     getRepo: async (id) => ({ id }),
     getSession: async () => null,
@@ -60,7 +60,7 @@ mock.module('../src/db/queries.js', {
   },
 });
 const { default: chatRoutes } = await import('../src/routes/chat.routes.js');
-const { isGeminiBusy } = await import('../src/config/gemini.js');
+const { isGeminiBusy } = await import('../src/config/gemini.ts');
 const app = await listen(express().use(express.json()).use('/chat', chatRoutes));
 
 async function ask(scenario) {

@@ -1,4 +1,4 @@
-import { ai } from '../src/config/gemini.js';
+import { ai } from '../src/config/gemini.ts';
 
 const pager = await ai.models.list();
 for await (const model of pager) {

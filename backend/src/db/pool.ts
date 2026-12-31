@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { config } from '../config/env.js';
+import { config } from '../config/env.ts';
 
 // A pool keeps a few connections open and shares them, because opening a new one
 // for every query is slow. It connects on the first query, not on import.

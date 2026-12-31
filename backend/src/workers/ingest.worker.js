@@ -1,8 +1,8 @@
 import { isNotConnectionError, Queue, UnrecoverableError, Worker } from 'bullmq';
-import { config } from '../config/env.js';
-import { isPermanentGeminiError } from '../config/gemini.js';
-import { createRedis } from '../config/redis.js';
-import { saveRepo } from '../db/queries.js';
+import { config } from '../config/env.ts';
+import { isPermanentGeminiError } from '../config/gemini.ts';
+import { createRedis } from '../config/redis.ts';
+import { saveRepo } from '../db/queries.ts';
 import { toFailedReason } from '../services/ingest-queue.service.js';
 import { IngestError, ingestErrorMessage, ingestRepo } from '../services/ingest.service.js';
 

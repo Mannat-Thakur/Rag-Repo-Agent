@@ -12,7 +12,7 @@ import pg from 'pg';
 
 process.env.INGEST_QUEUE_NAME = `chat-test-${randomUUID()}`;
 process.env.INGEST_RETRY_DELAY_MS = '200';
-const { config } = await import('../src/config/env.js');
+const { config } = await import('../src/config/env.ts');
 config.geminiChatModel = 'fake-model';
 
 const realUrl = new URL(config.databaseUrl);
@@ -82,10 +82,10 @@ mock.module('../src/services/followup.service.js', {
     rewriteQuestion: async (question) => question,
   },
 });
-const { runMigrations } = await import('../src/db/migrate.js');
+const { runMigrations } = await import('../src/db/migrate.ts');
 await runMigrations({ databaseUrl: testUrl.href, direction: 'up', log: () => {} });
-const { saveRepo } = await import('../src/db/queries.js');
-const { pool } = await import('../src/db/pool.js');
+const { saveRepo } = await import('../src/db/queries.ts');
+const { pool } = await import('../src/db/pool.ts');
 const { default: chatRoutes } = await import('../src/routes/chat.routes.js');
 const { default: chatsRoutes } = await import('../src/routes/chats.routes.js');
 const { startIngestWorker } = await import('../src/workers/ingest.worker.js');
@@ -252,7 +252,7 @@ try {
 } finally {
   setMode('up');
   const { Queue } = await import('bullmq');
-  const { createRedis } = await import('../src/config/redis.js');
+  const { createRedis } = await import('../src/config/redis.ts');
   const redis = createRedis('cleanup');
   const testQueue = new Queue(config.ingestQueueName, { connection: redis });
   await testQueue.obliterate({ force: true });

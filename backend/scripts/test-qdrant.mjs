@@ -1,5 +1,5 @@
 import { QdrantClient } from '@qdrant/js-client-rest';
-import { config } from '../src/config/env.js';
+import { config } from '../src/config/env.ts';
 
 const client = new QdrantClient({
   url: config.qdrantUrl,

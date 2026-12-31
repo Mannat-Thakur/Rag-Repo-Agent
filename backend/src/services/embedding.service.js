@@ -1,6 +1,6 @@
 import { ApiError } from '@google/genai';
-import { ai, isPermanentGeminiError } from '../config/gemini.js';
-import { config } from '../config/env.js';
+import { ai, isPermanentGeminiError } from '../config/gemini.ts';
+import { config } from '../config/env.ts';
 
 // Vectors from different models cannot be compared or reused. If this changes,
 // start a new Qdrant collection and ingest every repo again.

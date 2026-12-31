@@ -1,6 +1,6 @@
 import { FunctionCallingConfigMode } from '@google/genai';
-import { ai } from '../config/gemini.js';
-import { config } from '../config/env.js';
+import { ai } from '../config/gemini.ts';
+import { config } from '../config/env.ts';
 import { createAgentTools, toolDeclarations } from './agent-tools.service.js';
 import { normalizeCitations } from './citations.js';
 

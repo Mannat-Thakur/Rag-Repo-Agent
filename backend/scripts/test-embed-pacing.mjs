@@ -1,7 +1,7 @@
 // Offline: a fake clock and a fake Gemini, so waits take no real time and use no quota.
 import assert from 'node:assert/strict';
 import { ApiError } from '@google/genai';
-import { GEMINI_BUSY_MESSAGE } from '../src/config/gemini.js';
+import { GEMINI_BUSY_MESSAGE } from '../src/config/gemini.ts';
 import { ingestErrorMessage } from '../src/services/ingest.service.js';
 import { createEmbedder } from '../src/services/embedding.service.js';
 

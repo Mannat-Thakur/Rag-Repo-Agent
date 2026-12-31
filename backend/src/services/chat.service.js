@@ -1,4 +1,4 @@
-import { config } from "../config/env.js";
+import { config } from "../config/env.ts";
 import {
   deleteSession,
   getRepo,
@@ -6,7 +6,7 @@ import {
   listMessages,
   recentMessages,
   saveExchange,
-} from "../db/queries.js";
+} from "../db/queries.ts";
 import { runAgent } from "./agent.service.js";
 import { embedQuery } from "./embedding.service.js";
 import {

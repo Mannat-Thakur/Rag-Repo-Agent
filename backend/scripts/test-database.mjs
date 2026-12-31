@@ -2,7 +2,7 @@
 // Start PostgreSQL first, from the repo root: docker compose up -d --wait
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { config } from '../src/config/env.js';
+import { config } from '../src/config/env.ts';
 
 const url = new URL(config.databaseUrl);
 assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname), 'Only run this against a local database');
@@ -20,9 +20,9 @@ await admin.query('CREATE DATABASE rag_repo_agent_test');
 // Point the app at the test database before loading its database code.
 url.pathname = '/rag_repo_agent_test';
 config.databaseUrl = url.href;
-const { pool } = await import('../src/db/pool.js');
-const { runMigrations } = await import('../src/db/migrate.js');
-const db = await import('../src/db/queries.js');
+const { pool } = await import('../src/db/pool.ts');
+const { runMigrations } = await import('../src/db/migrate.ts');
+const db = await import('../src/db/queries.ts');
 
 const migrate = (direction) =>
   runMigrations({ databaseUrl: config.databaseUrl, direction, log: () => {} });

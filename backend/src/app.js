@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { config } from "./config/env.js";
+import { config } from "./config/env.ts";
 import ingestRoutes from "./routes/ingest.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
 import chatsRoutes from "./routes/chats.routes.js";

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Redis } from 'ioredis';
-import { config } from '../src/config/env.js';
+import { config } from '../src/config/env.ts';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const compose = (...args) =>

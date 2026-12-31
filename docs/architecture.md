@@ -14,6 +14,9 @@ POST /chat   -> check repo and session -> rewrite follow-up -> embed question ->
 The backend has two processes: an Express 5 API and an ingestion worker. The
 code for each step is in `backend/src/services/`.
 
+The code is moving from JavaScript to TypeScript, one folder at a time. So far `src/config/`
+and `src/db/` are converted.
+
 ## Ingestion
 
 `POST /ingest` checks the URL, adds a job to a BullMQ queue in Redis and returns
@@ -108,9 +111,12 @@ answer. Only the user's original words are saved, never the rewritten question.
   slow down or crash the API.
 - **One ingestion at a time.** All ingestions share one embedding quota, so running
   two together would not be faster.
-- **Plain SQL instead of an ORM.** Prisma 8 needs TypeScript, and the plain
-  JavaScript generator in Prisma 7 is deprecated. With three tables, the `pg` driver
+- **Plain SQL instead of an ORM.** Prisma 8 needs TypeScript, and the backend was plain
+  JavaScript when this was decided. With three tables, the `pg` driver
   and SQL migration files are simpler. The cost is writing each query by hand.
+- **TypeScript without a build step.** Node 24 removes the types and runs the files directly.
+  Node does not check them, so `npm run typecheck` does that separately. The cost is that
+  syntax which needs compiling, such as enums, is not allowed.
 - **The gate is only a first filter.** It stops clearly unrelated questions cheaply.
   An unrelated question can still pass it, and then the agent declines to answer.
 - **The agent has a fixed limit.** Without one, a single question could use an

@@ -47,7 +47,7 @@ mock.module('../src/services/vectorstore.service.js', {
 });
 let messages = [];
 let saved;
-mock.module('../src/db/queries.js', {
+mock.module('../src/db/queries.ts', {
   namedExports: {
     getRepo: async (id) => ({ id }),
     getSession: async (id) => ({ id, repoId: 'o/r' }),

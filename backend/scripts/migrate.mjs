@@ -1,7 +1,7 @@
 // Usage: npm run migrate        run all new migrations
 //        npm run migrate:undo   undo the latest one. This deletes the data in its tables!
-import { config } from '../src/config/env.js';
-import { runMigrations } from '../src/db/migrate.js';
+import { config } from '../src/config/env.ts';
+import { runMigrations } from '../src/db/migrate.ts';
 
 const direction = process.argv[2];
 if (!['up', 'down'].includes(direction)) {

@@ -1,6 +1,6 @@
 import { QdrantClient } from '@qdrant/js-client-rest';
 import { randomUUID } from 'crypto';
-import { config } from '../config/env.js';
+import { config } from '../config/env.ts';
 
 const COLLECTION_NAME = 'repo_chunks';
 const VECTOR_SIZE = 3072; // must equal gemini-embedding-001's output length

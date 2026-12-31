@@ -10,6 +10,7 @@
     "worker:dev": "nodemon --signal SIGTERM src/worker.js",
     "migrate": "node scripts/migrate.mjs up",
     "migrate:undo": "node scripts/migrate.mjs down",
+    "typecheck": "tsc",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -30,6 +31,9 @@
     "simple-git": "^4.3.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "nodemon": "^3.1.14",
+    "typescript": "^7.1.2"
   }
 }

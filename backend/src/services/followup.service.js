@@ -1,5 +1,5 @@
-import { ai } from '../config/gemini.js';
-import { config } from '../config/env.js';
+import { ai } from '../config/gemini.ts';
+import { config } from '../config/env.ts';
 import { removeCitations } from './citations.js';
 
 const MAX_EXCHANGES = 3;
