@@ -100,6 +100,17 @@ For a follow-up, the agent also gets the last 3 questions and answers. Long answ
 are shortened, and old citations are removed because the numbers restart with every
 answer. Only the user's original words are saved, never the rewritten question.
 
+## Website
+
+The website is a Next.js app in `frontend/`. Today it has the Home screen. The browser calls
+the API directly, so rate limiting sees each visitor's own address.
+
+- `src/app/` has the pages, `src/components/` the parts they are made of, and `src/lib/`
+  the code without a visual part. `src/lib/api.ts` has every call to the API.
+- It uses the request and response types of the backend, so both sides always agree.
+- It checks the repo link to give a quick answer. The API checks it again, because
+  anyone can call the API without the website.
+
 ## Design decisions
 
 - **Line numbers are carried through chunking.** Searching for the text afterwards
@@ -140,6 +151,6 @@ Repo content, user input and the model's tool arguments are all untrusted.
 
 None of these are built yet:
 
-- **Next.js:** the frontend, which will call this API
+- **Website:** the reading progress and chat screens
 - **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency, see [evaluation.md](evaluation.md)

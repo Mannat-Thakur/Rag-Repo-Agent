@@ -43,6 +43,16 @@ node scripts/test-followup.mjs   # real Gemini, 3 questions. Needs expressjs/mor
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
 ```
  
+The website has its own folder. It needs the API, and the worker to finish an ingestion:
+
+```bash
+cd frontend
+npm run dev                      # website on port 3000
+npm run typecheck                # creates the route types, then checks the TypeScript
+npm run lint                     # ESLint. Prints nothing if all is well
+npm run build                    # production build. Downloads the Google Fonts
+```
+
 Redis and PostgreSQL run in Docker. Run these from the repo root, with Docker Desktop running:
 
 ```bash
@@ -82,6 +92,16 @@ Endpoints: `POST /ingest`, `GET /ingest/:jobId`, `POST /chat`,
 `GET /chats/:sessionId`, `DELETE /chats/:sessionId`, `GET /health`.
 The chat model name comes from `GEMINI_CHAT_MODEL` in `.env`.
  
+### Website
+Next.js 16 (App Router), TypeScript and Tailwind 4, in `frontend/src/`:
+- `app/`: pages only. Keep them short: they put components together. `layout.tsx` loads the fonts,
+  `globals.css` has every colour and font
+- `components/layout/`: `Header`, `Logo`
+- `components/ui/`: `Button`, `TextInput`, `ErrorMessage`. They know nothing about repos
+- `components/home/`: `RepoForm` (owns the state), `ExampleRepos`, `ExampleAnswer`
+- `components/code/`: `CodeViewer`, which the Chat screen will reuse
+- `lib/`: `api.ts` has every backend call, `repo-url.ts` checks the link
+
 ## Rules to keep
 - Repo content, user input and model tool arguments are all untrusted.
 - Rebuild clone URLs from the parsed owner and repo. Never pass user input to git.
@@ -118,7 +138,9 @@ Both are done:
       Step 1 done: strict `tsconfig.json`, `npm run typecheck`, `src/config` and `src/db`.
       Step 2 done: shared types and `src/services`.
       Step 3 done: API types and the rest of `src`. No JavaScript is left there
-- [ ] E: frontend in Next.js (App Router) + TypeScript
+- [ ] E: frontend in Next.js (App Router) + TypeScript.
+      Step 1 done: setup and the Home screen. `/read/<jobId>` is only a placeholder.
+      Still to do: the Reading and Chat screens
 - [ ] F: Docker, docker-compose, CI
 - [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
 - [ ] H: evaluation (precision@k, latency) and README with architecture diagram
@@ -210,7 +232,15 @@ Both are done:
 - The model's tool arguments are `unknown`, so TypeScript refuses to use them before a real check.
 
 ### Phase E notes
-- Delete the placeholder `frontend/` folder and generate a new Next.js app.
+- `website-design.html` in the repo root is the approved design. Use it as a reference, never import it.
+- One component per file, with one job and typed props. Create folders and files only when needed.
+- Colours and fonts are only in `globals.css`. Tailwind's own colours are switched off there, so a
+  class like `bg-red-500` does nothing. The only exception is `icon.svg`, the browser tab icon.
+- `"use client"` only where it is needed (state, clicks). So far that is only `RepoForm`.
+- Import only types from the backend, with `import type`, and only in `lib/api.ts`.
+- `NEXT_PUBLIC_API_URL` is the backend address, `http://localhost:5000` by default. It is built into
+  the JavaScript, so changing it needs a new build. It is public: never put a secret in it.
+- The design has no error colour, so error messages use an icon in the accent colour.
 - Express stays the backend. Use the types in `backend/src/api-types.ts` for its requests and responses.
 - The browser calls Express directly, so rate limiting sees real client IPs.
  

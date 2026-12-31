@@ -3,7 +3,8 @@
 Ask questions about any public GitHub repository. Answers come only from that
 repo's content, with links to the exact lines that were used.
 
-The backend works today as a JSON API. There is no user interface yet.
+The backend works as a JSON API. The website is being built: today it has the Home screen,
+where you paste a link and start the reading. Asking questions still needs the API.
 
 ## How it works
 
@@ -24,6 +25,7 @@ behind it.
 ## Tech stack
 
 - **Backend:** Node.js, Express 5, TypeScript (no build step)
+- **Website:** Next.js 16 (App Router), TypeScript, Tailwind CSS
 - **Job queue:** BullMQ + Redis
 - **Database:** PostgreSQL with plain SQL (`pg`, `node-pg-migrate`)
 - **Vector database:** Qdrant Cloud
@@ -60,6 +62,17 @@ cd backend
 npm run worker
 ```
 
+In a third terminal, start the website, then open http://localhost:3000:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The website looks for the API at `http://localhost:5000`. To change that, copy
+`frontend/.env.example` to `frontend/.env.local` and edit it.
+
 ## API
 
 | Endpoint | Purpose |
@@ -86,6 +99,6 @@ The exact shape of every request and response is in
 
 None of these are built yet:
 
-- **Next.js:** the user interface
+- **Website:** the reading progress and chat screens
 - **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency ([docs/evaluation.md](docs/evaluation.md))

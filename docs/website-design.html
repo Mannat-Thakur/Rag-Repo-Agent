@@ -1,0 +1,445 @@
+<!--
+FOOTNOTE: APPROVED WEBSITE DESIGN. Reference for building frontend/. Do not import or ship this file.
+
+HOW TO USE IT
+Each section below is the source of one approved screen, written for a design tool.
+- {{name}} is a value, <sc-for> is a list, <sc-if> is a condition, onClick="{{x}}" is a click handler.
+- The <script type="text/x-dc"> block holds the sample data and the click logic.
+- Rebuild each screen as Next.js components. Match layout, spacing, colours, text and behaviour.
+- expressjs/morgan content on the Reading and Chat screens is sample data. Use real API data there.
+- "Preview the finished chat" exists only in the design. Go to the chat when the job completes.
+
+COLOURS
+page #16130e          raised surface #1f1b15     code background #110f0b    code header #1a1711
+text #ede4d8          secondary text #c9beaf     muted text #a89e90         answer text #e4dacc
+accent #e3c287        text on accent #241c0c     selected surface #2c2518   cited lines #352d1e
+line #2f2a22          card border #3a342a        strong border #5c5344      input border #7f7669
+question bubble #2a251d with border #4b4335
+code: comment #9b907f   string #b9c49a   keyword #a9b8dd   line number #8d8374
+
+FONTS (Google Fonts)
+Mona Sans 600: logo and headings. Commissioner 400/500/600: everything else.
+Reddit Mono 400/500: code, file names, repo names, numbers.
+Reading text is 16px or larger. Code is 15px, or 14px on a phone.
+
+RULES
+- One accent colour. No gradients, glow, neon, stock photos or emoji.
+- Sentence case everywhere. Plain words. No accounts, login or pricing.
+- Buttons and links are at least 44px tall. Visible keyboard focus. Works at phone width.
+- Only show numbers and claims the app can prove.
+-->
+
+<!-- ==================== HOME ==================== -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Mona+Sans:wght@500;600&family=Reddit+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#16130e}
+a{color:#e3c287}a:hover{color:#f3dcae}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e3c287;outline-offset:3px}
+input::placeholder{color:#a89e90;opacity:1}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #16130e; color: #ede4d8; font-family: Commissioner, sans-serif; display: flex; flex-direction: column">
+  <header style="border-bottom: 1px solid #2f2a22">
+    <div style="max-width: 1160px; margin: 0 auto; box-sizing: border-box; padding: 12px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: 'Mona Sans', sans-serif; font-size: 20px; font-weight: 600; color: #ede4d8; text-decoration: none"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 20 18"><path d="M1 2h18M1 16h12" stroke="#a89e90" stroke-width="2" stroke-linecap="round"></path><path d="M1 9h15" stroke="#e3c287" stroke-width="3" stroke-linecap="round"></path></svg>Footnote</a>
+      <a href="https://github.com/Mannat-Thakur/rag-repo-agent" style="display: flex; align-items: center; min-height: 44px; font-size: 16px; color: #c9beaf; text-decoration: none">How it was built</a>
+    </div>
+  </header>
+
+  <main style="width: 100%; max-width: 1160px; margin: 0 auto; box-sizing: border-box; padding: 72px 24px 72px; display: flex; flex-direction: column; gap: 72px">
+    <section style="width: 100%; max-width: 840px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px">
+      <div style="display: flex; flex-direction: column; gap: 20px">
+        <h1 style="margin: 0; font-family: 'Mona Sans', sans-serif; font-weight: 600; font-size: clamp(38px, 4.4vw, 58px); line-height: 1.12; letter-spacing: -0.02em">Ask any public repo.<br>See the exact lines.</h1>
+        <p style="margin: 0; font-size: 19px; line-height: 1.6; color: #c9beaf; max-width: 600px">Paste a GitHub link and ask how the code works. Every answer shows the file and line numbers it came from.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <label for="repo" style="font-size: 16px; font-weight: 500">Public GitHub repo</label>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px">
+          <input id="repo" type="url" value="{{url}}" onChange="{{type}}" placeholder="https://github.com/owner/repo" style="flex: 1 1 300px; min-width: 0; height: 56px; box-sizing: border-box; padding: 0 18px; background: #1f1b15; border: 1px solid #7f7669; border-radius: 8px; color: #ede4d8; font-family: 'Reddit Mono', monospace; font-size: 16px">
+          <a href="Reading.dc.html" style="display: flex; align-items: center; justify-content: center; height: 56px; box-sizing: border-box; padding: 0 28px; background: #e3c287; border-radius: 8px; color: #241c0c; font-size: 17px; font-weight: 600; text-decoration: none">Read this repo</a>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 500">Or start with an example</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px">
+          <sc-for list="{{examples}}" as="ex" hint-placeholder-count="3">
+            <button type="button" onClick="{{ex.pick}}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px; text-align: left; background: {{ex.bg}}; border: 1px solid {{ex.border}}; border-radius: 12px; color: #ede4d8; font-family: Commissioner, sans-serif; cursor: pointer">
+              <span style="font-family: 'Reddit Mono', monospace; font-size: 16px; font-weight: 500">{{ex.name}}</span>
+              <span style="font-size: 15px; color: #e3c287">{{ex.size}}</span>
+              <span style="font-size: 16px; line-height: 1.5; color: #c9beaf">{{ex.about}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="ex-title" style="display: flex; flex-direction: column; gap: 18px">
+      <h2 id="ex-title" style="margin: 0; font-size: 16px; font-weight: 500; color: #c9beaf">An answer from expressjs/morgan</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px">
+        <div style="box-sizing: border-box; padding: 28px; background: #1f1b15; border: 1px solid #3a342a; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 28px">
+          <div style="display: flex; flex-direction: column; gap: 16px">
+            <h3 style="margin: 0; font-family: 'Mona Sans', sans-serif; font-weight: 600; font-size: 25px; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance">Where is the skip option checked?</h3>
+            <p style="margin: 0; font-size: 18px; line-height: 1.65; color: #ddd2c4">Inside <code style="font-family: 'Reddit Mono', monospace; font-size: 16px; color: #e3c287">logRequest</code>. It calls your function first. If the result is true, it returns before the log line is even built. <span style="display: inline-block; min-width: 14px; padding: 1px 7px; text-align: center; background: #e3c287; border-radius: 4px; color: #241c0c; font-family: 'Reddit Mono', monospace; font-size: 14px; font-weight: 500">1</span></p>
+          </div>
+          <span style="align-self: flex-start; padding: 8px 12px; border: 1px solid #5c5344; border-radius: 8px; font-family: 'Reddit Mono', monospace; font-size: 15px"><span style="color: #e3c287">1</span>&nbsp; index.js:146-149</span>
+        </div>
+        <figure style="margin: 0; min-width: 0; background: #110f0b; border: 1px solid #3a342a; border-radius: 12px; overflow: hidden">
+          <figcaption style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 14px 20px; background: #1f1b15; border-bottom: 1px solid #3a342a; font-size: 15px"><span style="font-family: 'Reddit Mono', monospace">index.js</span><span style="color: #e3c287">Lines 146 to 149</span></figcaption>
+          <div style="overflow-x: auto; scrollbar-width: thin; scrollbar-color: #5c5344 #110f0b; padding: 14px 0">
+            <div style="min-width: max-content; font-family: 'Reddit Mono', monospace; font-size: 15px; line-height: 1.8">
+              <sc-for list="{{lines}}" as="l" hint-placeholder-count="8">
+                <div style="display: flex; gap: 18px; padding: 0 20px; background: {{l.bg}}"><span style="width: 28px; flex: none; text-align: right; color: {{l.num}}">{{l.n}}</span><span style="white-space: pre; color: {{l.fg}}">{{l.t}}</span></div>
+              </sc-for>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { url: '' }; }
+  renderVals() {
+    const repos = [
+      { name: 'expressjs/morgan', size: 'JavaScript, 14 files', about: 'How a request becomes a log line, and how to skip some of them.' },
+      { name: 'expressjs/cors', size: 'JavaScript, 16 files', about: 'Which websites are let in, and what happens before the real request.' },
+      { name: 'expressjs/body-parser', size: 'JavaScript, 27 files', about: 'How JSON and form data are read, and where size limits apply.' },
+    ];
+    const text = ['    function logRequest () {', '      if (skip !== false && skip(req, res)) {', "        debug('skip request')", '        return', '      }', '', '      var line = formatLine(morgan, req, res)', '', '      if (line == null) {'];
+    return {
+      url: this.state.url,
+      type: (e) => this.setState({ url: e.target.value }),
+      examples: repos.map((r) => {
+        const full = 'https://github.com/' + r.name;
+        const on = this.state.url === full;
+        return { ...r, bg: on ? '#2c2518' : '#1f1b15', border: on ? '#e3c287' : '#3a342a', pick: () => this.setState({ url: full }) };
+      }),
+      lines: text.map((t, i) => {
+        const n = 145 + i;
+        const hot = n >= 146 && n <= 149;
+        return { n, t: t || ' ', bg: hot ? '#352d1e' : 'transparent', num: hot ? '#e3c287' : '#8d8374', fg: hot ? '#f6eddf' : '#c9beaf' };
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>
+
+<!-- ==================== READING A REPO ==================== -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reading a repo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Mona+Sans:wght@500;600&family=Reddit+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#16130e}
+a{color:#e3c287}a:hover{color:#f3dcae}
+a:focus-visible,button:focus-visible{outline:2px solid #e3c287;outline-offset:3px}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #16130e; color: #ede4d8; font-family: Commissioner, sans-serif; display: flex; flex-direction: column">
+  <header style="border-bottom: 1px solid #2f2a22">
+    <div style="max-width: 1160px; margin: 0 auto; box-sizing: border-box; padding: 12px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: 'Mona Sans', sans-serif; font-size: 20px; font-weight: 600; color: #ede4d8; text-decoration: none"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 20 18"><path d="M1 2h18M1 16h12" stroke="#a89e90" stroke-width="2" stroke-linecap="round"></path><path d="M1 9h15" stroke="#e3c287" stroke-width="3" stroke-linecap="round"></path></svg>Footnote</a>
+      <a href="Main.dc.html" style="display: flex; align-items: center; min-height: 44px; font-size: 16px; color: #c9beaf; text-decoration: none">Back to home</a>
+    </div>
+  </header>
+
+  <main style="width: 100%; max-width: 768px; margin: 0 auto; box-sizing: border-box; padding: 64px 24px 72px; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <h1 style="margin: 0; font-family: 'Mona Sans', sans-serif; font-weight: 600; font-size: clamp(30px, 3.4vw, 42px); line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere">Reading expressjs/morgan</h1>
+      <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #c9beaf; max-width: 600px; text-wrap: balance">You can leave this page and come back. The reading carries on without you.</p>
+    </div>
+
+    <ol style="list-style: none; margin: 0; padding: 12px; background: #1f1b15; border: 1px solid #3a342a; border-radius: 16px; display: flex; flex-direction: column; gap: 4px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+        <li style="display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 18px; align-items: start; padding: 18px; border-radius: 10px; background: {{s.bg}}; border: 1px solid {{s.border}}">
+          <span style="width: 30px; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: {{s.dot}}; border: 1px solid {{s.dotLine}}; color: {{s.dotText}}; font-family: 'Reddit Mono', monospace; font-size: 15px; font-weight: 500">
+            <sc-if value="{{s.done}}" hint-placeholder-val="{{ true }}"><svg role="img" aria-label="Done" width="14" height="11" viewBox="0 0 14 11" fill="none"><path d="M1.5 5.5 5 9l7.5-7.5" stroke="#e3c287" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+            <sc-if value="{{s.todo}}" hint-placeholder-val="{{ false }}">{{s.n}}</sc-if>
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 5px">
+            <span style="font-family: 'Mona Sans', sans-serif; font-size: 18px; font-weight: 600; line-height: 1.6; color: {{s.title}}">{{s.label}}</span>
+            <span style="font-size: 16px; line-height: 1.5; color: #bdb2a3">{{s.about}}</span>
+          </span>
+          <span style="padding-top: 3px; font-family: 'Reddit Mono', monospace; font-size: 15px; color: {{s.countColor}}">{{s.count}}</span>
+          <sc-if value="{{s.active}}" hint-placeholder-val="{{ false }}">
+            <span role="progressbar" aria-label="Pieces read" aria-valuemin="0" aria-valuemax="213" aria-valuenow="160" style="grid-column: 2 / 4; display: block; height: 6px; margin-top: 12px; background: #4b4335; border-radius: 3px; overflow: hidden"><span style="display: block; width: 75%; height: 6px; background: #e3c287; border-radius: 3px"></span></span>
+          </sc-if>
+        </li>
+      </sc-for>
+    </ol>
+
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px">
+      <p style="margin: 0; font-size: 16px; color: #c9beaf">About one minute left</p>
+      <a href="Chat.dc.html" style="display: flex; align-items: center; min-height: 44px; font-size: 16px">Preview the finished chat</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = [
+      ['Download the repo', 'Only the latest version, not its history', ''],
+      ['Pick out code and docs', 'Images, lockfiles and build output are left out', '14 files'],
+      ['Split into pieces', 'Each piece remembers its line numbers', '216 pieces'],
+      ['Work out what each piece means', 'About 80 a minute. Three repeat, so they are read once', '160 of 213'],
+      ['Save for searching', 'Then you can start asking', ''],
+    ];
+    const current = 3;
+    return {
+      steps: steps.map(([label, about, count], i) => {
+        const done = i < current, active = i === current;
+        return {
+          n: i + 1, label, about, count, done, active, todo: !done,
+          bg: active ? '#2c2518' : 'transparent', border: active ? '#6e5f40' : 'transparent',
+          dot: active ? '#e3c287' : done ? '#352d1e' : 'transparent', dotLine: active ? '#e3c287' : '#5c5344',
+          dotText: active ? '#241c0c' : '#bdb2a3', title: i > current ? '#bdb2a3' : '#ede4d8', countColor: active ? '#e3c287' : '#c9beaf',
+        };
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>
+
+<!-- ==================== CHAT ==================== -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Mona+Sans:wght@500;600&family=Reddit+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#16130e}
+a{color:#e3c287}a:hover{color:#f3dcae}
+a:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid #e3c287;outline-offset:2px}
+textarea::placeholder{color:#a89e90;opacity:1}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #16130e; color: #ede4d8; font-family: Commissioner, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 10px 24px; border-bottom: 1px solid #2f2a22">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: 'Mona Sans', sans-serif; font-size: 19px; font-weight: 600; color: #ede4d8; text-decoration: none"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 20 18"><path d="M1 2h18M1 16h12" stroke="#a89e90" stroke-width="2" stroke-linecap="round"></path><path d="M1 9h15" stroke="#e3c287" stroke-width="3" stroke-linecap="round"></path></svg>Footnote</a>
+    <span aria-hidden="true" style="width: 1px; height: 22px; background: #4b4335"></span>
+    <span style="font-family: 'Reddit Mono', monospace; font-size: 16px">expressjs/morgan</span>
+    <span style="font-size: 15px; color: #a89e90; flex: 1 1 auto">14 files read</span>
+    <button type="button" style="min-height: 44px; padding: 0 6px; background: none; border: 0; color: #ddd2c4; font: 500 16px Commissioner, sans-serif; cursor: pointer">New chat</button>
+    <a href="Main.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 6px; color: #ddd2c4; font-size: 16px; font-weight: 500; text-decoration: none">Read another repo</a>
+  </header>
+
+  <main style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+    <section aria-label="Conversation" style="flex: 1 1 460px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 28px 24px 24px">
+      <div style="display: flex; flex-direction: column; gap: 24px">
+        <h2 style="margin: 0; align-self: flex-end; max-width: 82%; box-sizing: border-box; padding: 13px 18px; background: #2a251d; border: 1px solid #4b4335; border-radius: 14px 14px 4px 14px; font-size: 17px; font-weight: 400; line-height: 1.5">What does the skip option do?</h2>
+        <div style="display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px">
+          <p style="margin: 0; font-size: 17px; line-height: 1.7; color: #e4dacc">It lets you leave some requests out of the log. You give morgan a function, and when it returns true for a request, nothing is <span style="white-space: nowrap">written.<button type="button" aria-label="Show source 1" aria-pressed="{{c1.on}}" onClick="{{c1.pick}}" style="margin-left: 6px; min-width: 28px; height: 26px; padding: 0 8px; background: {{c1.bg}}; border: 1px solid {{c1.line}}; border-radius: 5px; color: {{c1.fg}}; font: 500 15px 'Reddit Mono', monospace; cursor: pointer">1</button></span> If you don't set it, every request is <span style="white-space: nowrap">logged.<button type="button" aria-label="Show source 2" aria-pressed="{{c2.on}}" onClick="{{c2.pick}}" style="margin-left: 6px; min-width: 28px; height: 26px; padding: 0 8px; background: {{c2.bg}}; border: 1px solid {{c2.line}}; border-radius: 5px; color: {{c2.fg}}; font: 500 15px 'Reddit Mono', monospace; cursor: pointer">2</button></span></p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <button type="button" aria-pressed="{{c1.on}}" onClick="{{c1.pick}}" style="min-height: 44px; padding: 0 14px; background: {{c1.chip}}; border: 1px solid {{c1.line}}; border-radius: 8px; color: #ede4d8; font: 400 15px 'Reddit Mono', monospace; cursor: pointer"><span style="color: #e3c287">1</span>&nbsp; README.md:95-96</button>
+            <button type="button" aria-pressed="{{c2.on}}" onClick="{{c2.pick}}" style="min-height: 44px; padding: 0 14px; background: {{c2.chip}}; border: 1px solid {{c2.line}}; border-radius: 8px; color: #ede4d8; font: 400 15px 'Reddit Mono', monospace; cursor: pointer"><span style="color: #e3c287">2</span>&nbsp; index.js:107-108</button>
+          </div>
+        </div>
+
+        <h2 style="margin: 0; align-self: flex-end; max-width: 82%; box-sizing: border-box; padding: 13px 18px; background: #2a251d; border: 1px solid #4b4335; border-radius: 14px 14px 4px 14px; font-size: 17px; font-weight: 400; line-height: 1.5">Where is it checked in the code?</h2>
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <p style="margin: 0; font-size: 17px; line-height: 1.7; color: #e4dacc">In <code style="font-family: 'Reddit Mono', monospace; font-size: 16px; color: #e3c287">logRequest</code>, inside <code style="font-family: 'Reddit Mono', monospace; font-size: 16px; color: #e3c287">index.js</code>. It calls your function first. If the result is true, it returns before the log line is even <span style="white-space: nowrap">built.<button type="button" aria-label="Show source 3" aria-pressed="{{c3.on}}" onClick="{{c3.pick}}" style="margin-left: 6px; min-width: 28px; height: 26px; padding: 0 8px; background: {{c3.bg}}; border: 1px solid {{c3.line}}; border-radius: 5px; color: {{c3.fg}}; font: 500 15px 'Reddit Mono', monospace; cursor: pointer">3</button></span></p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <button type="button" aria-pressed="{{c3.on}}" onClick="{{c3.pick}}" style="min-height: 44px; padding: 0 14px; background: {{c3.chip}}; border: 1px solid {{c3.line}}; border-radius: 8px; color: #ede4d8; font: 400 15px 'Reddit Mono', monospace; cursor: pointer"><span style="color: #e3c287">3</span>&nbsp; index.js:146-149</button>
+          </div>
+          <details style="font-size: 16px; line-height: 1.6; color: #bdb2a3">
+            <summary style="cursor: pointer; padding: 8px 0">How it found this</summary>
+            <p style="margin: 0; padding-left: 18px">It understood your question as “Where is the skip option checked in the code?”, then opened index.js to read more.</p>
+          </details>
+        </div>
+      </div>
+
+      <form onSubmit="{{stop}}" style="display: flex; align-items: flex-end; gap: 10px; padding: 8px; background: #1f1b15; border: 1px solid #7f7669; border-radius: 12px">
+        <textarea aria-label="Ask a follow-up question" rows="2" maxlength="1000" placeholder="Ask a follow-up question" style="flex: 1; min-width: 0; padding: 8px 10px; background: transparent; border: 0; resize: none; color: #ede4d8; font: 400 17px/1.5 Commissioner, sans-serif"></textarea>
+        <button type="submit" style="height: 46px; padding: 0 22px; background: #e3c287; border: 0; border-radius: 8px; color: #241c0c; font: 600 17px Commissioner, sans-serif; cursor: pointer">Ask</button>
+      </form>
+    </section>
+
+    <aside aria-label="Source code" style="flex: 1.35 1 520px; min-width: 0; box-sizing: border-box; background: #110f0b; border-left: 1px solid #2f2a22; display: flex; flex-direction: column">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 10px 24px; background: #1a1711; border-bottom: 1px solid #2f2a22">
+        <h2 style="margin: 0; font-family: 'Reddit Mono', monospace; font-size: 16px; font-weight: 500">{{source.file}}</h2>
+        <span style="font-size: 16px; color: #e3c287; flex: 1 1 auto">{{source.range}}</span>
+        <button type="button" onClick="{{copy}}" style="min-height: 44px; padding: 0 4px; background: none; border: 0; color: #ddd2c4; font: 500 16px Commissioner, sans-serif; cursor: pointer">{{copyLabel}}</button>
+        <a href="{{source.url}}" style="display: flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 500">Open on GitHub</a>
+      </div>
+      <div style="overflow-x: auto; scrollbar-width: thin; scrollbar-color: #5c5344 #110f0b; padding: 18px 0">
+        <div style="min-width: max-content; font-family: 'Reddit Mono', monospace; font-size: 15px; line-height: 1.85">
+          <sc-for list="{{source.lines}}" as="l" hint-placeholder-count="21">
+            <div style="display: flex; gap: 20px; padding: 0 24px; background: {{l.bg}}"><span style="width: 30px; flex: none; text-align: right; color: {{l.num}}">{{l.n}}</span><span style="white-space: pre; color: {{l.fg}}"><sc-for list="{{l.parts}}" as="p" hint-placeholder-count="1"><span style="color: {{p.c}}">{{p.t}}</span></sc-for></span></div>
+          </sc-for>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":920}}'>
+const REPO = 'https://github.com/expressjs/morgan/blob/b1272e70812dbc504321eeb5a43d14b0822c150d/';
+const SOURCES = {
+  1: { file: 'README.md', start: 91, hl: [95, 96], range: 'Lines 95 to 96', link: 'README.md#L95-L96', code: false, text: [
+    'response code, content length, etc.) cannot be logged_.', '', '##### skip', '',
+    'Function to determine if logging is skipped, defaults to `false`. This function',
+    'will be called as `skip(req, res)`.', '', '<!-- eslint-disable no-undef -->', '', '```js',
+    '// EXAMPLE: only log error responses', "morgan('combined', {",
+    '  skip: function (req, res) { return res.statusCode < 400 }', '})', '```', '', '##### stream', '',
+    'Output stream for writing log lines, defaults to `process.stdout`.'] },
+  2: { file: 'index.js', start: 100, hl: [107, 108], range: 'Lines 107 to 108', link: 'index.js#L107-L108', code: true, text: [
+    '  if (fmt === undefined) {', "    deprecate('undefined format: specify a format')", '  }', '',
+    '  // output on request instead of response', '  var immediate = opts.immediate', '',
+    '  // check if log entry should be skipped', '  var skip = opts.skip || false', '',
+    '  // format function', "  var formatLine = typeof fmt !== 'function'", '    ? getFormatFunction(fmt)', '    : fmt', '',
+    '  // stream', '  var buffer = opts.buffer', '  var stream = opts.stream || process.stdout'] },
+  3: { file: 'index.js', start: 138, hl: [146, 147, 148, 149], range: 'Lines 146 to 149', link: 'index.js#L146-L149', code: true, text: [
+    '    // response data', '    res._startAt = undefined', '    res._startTime = undefined', '',
+    '    // record request start', '    recordStartTime.call(req)', '', '    function logRequest () {',
+    '      if (skip !== false && skip(req, res)) {', "        debug('skip request')", '        return', '      }', '',
+    '      var line = formatLine(morgan, req, res)', '', '      if (line == null) {', "        debug('skip line')", '        return', '      }', '',
+    "      debug('log request')"] },
+};
+const TOKENS = /(\/\/.*$)|('[^']*')|\b(var|if|return|function|typeof|undefined|false|null)\b/g;
+function paint(t, base) {
+  const parts = []; let last = 0;
+  for (const m of t.matchAll(TOKENS)) {
+    if (m.index > last) parts.push({ t: t.slice(last, m.index), c: base });
+    parts.push({ t: m[0], c: m[1] ? '#9b907f' : m[2] ? '#b9c49a' : '#a9b8dd' });
+    last = m.index + m[0].length;
+  }
+  if (last < t.length) parts.push({ t: t.slice(last), c: base });
+  return parts;
+}
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: 3, copied: false }; }
+  renderVals() {
+    const picked = this.state.picked;
+    const cite = (n) => {
+      const on = picked === n;
+      return { on: on ? 'true' : 'false', bg: on ? '#e3c287' : '#2a251d', fg: on ? '#241c0c' : '#e3c287', line: on ? '#e3c287' : '#5c5344', chip: on ? '#2c2518' : 'transparent', pick: () => this.setState({ picked: n, copied: false }) };
+    };
+    const s = SOURCES[picked];
+    const url = REPO + s.link;
+    return {
+      c1: cite(1), c2: cite(2), c3: cite(3),
+      stop: (e) => e.preventDefault(),
+      copyLabel: this.state.copied ? 'Link copied' : 'Copy link',
+      copy: () => { try { navigator.clipboard.writeText(url).catch(() => {}); } catch (e) {} this.setState({ copied: true }); },
+      source: {
+        file: s.file, range: s.range, url,
+        lines: s.text.map((t, i) => {
+          const n = s.start + i, hot = s.hl.includes(n), fg = hot ? '#f6eddf' : '#cfc4b5';
+          return { n, bg: hot ? '#352d1e' : 'transparent', num: hot ? '#e3c287' : '#8d8374', fg, parts: s.code && t ? paint(t, fg) : [{ t: t || ' ', c: fg }] };
+        }),
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>
+
+<!-- ==================== CHAT ON A PHONE ==================== -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Mona+Sans:wght@500;600&family=Reddit+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#16130e}
+a{color:#e3c287}a:hover{color:#f3dcae}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #e3c287;outline-offset:2px}
+input::placeholder{color:#a89e90;opacity:1}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #16130e; color: #ede4d8; font-family: Commissioner, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; border-bottom: 1px solid #2f2a22">
+    <h1 style="margin: 0; font-family: 'Reddit Mono', monospace; font-size: 16px; font-weight: 500">expressjs/morgan</h1>
+    <button type="button" style="min-height: 44px; padding: 0; background: none; border: 0; color: #ddd2c4; font: 500 16px Commissioner, sans-serif; cursor: pointer">New chat</button>
+  </header>
+
+  <main style="flex: 1; min-height: 0; overflow: hidden; padding: 22px 20px 0; display: flex; flex-direction: column; gap: 20px">
+    <h2 style="margin: 0; align-self: flex-end; max-width: 86%; box-sizing: border-box; padding: 12px 16px; background: #2a251d; border: 1px solid #4b4335; border-radius: 14px 14px 4px 14px; font-size: 16px; font-weight: 400; line-height: 1.5">Where is the skip option checked?</h2>
+    <p style="margin: 0; font-size: 17px; line-height: 1.65; color: #e4dacc">In <code style="font-family: 'Reddit Mono', monospace; font-size: 15px; color: #e3c287">logRequest</code>, inside <code style="font-family: 'Reddit Mono', monospace; font-size: 15px; color: #e3c287">index.js</code>. It calls your function first. If the result is true, it returns before the log line is even built.</p>
+    <button type="button" aria-expanded="{{expanded}}" onClick="{{toggle}}" style="align-self: flex-start; min-height: 44px; padding: 0 14px; background: {{chipBg}}; border: 1px solid {{chipLine}}; border-radius: 8px; color: #ede4d8; font: 400 15px 'Reddit Mono', monospace; cursor: pointer"><span style="color: #e3c287">1</span>&nbsp; index.js:146-149</button>
+  </main>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+    <section aria-label="Source code" style="background: #110f0b; border-top: 1px solid #5c5344; border-radius: 16px 16px 0 0; padding: 8px 0 10px">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 0 20px 6px">
+        <span style="font-family: 'Reddit Mono', monospace; font-size: 15px; font-weight: 500">index.js</span>
+        <span style="font-size: 15px; color: #e3c287; flex: 1">Lines 146 to 149</span>
+        <button type="button" onClick="{{toggle}}" style="min-height: 44px; padding: 0; background: none; border: 0; color: #ddd2c4; font: 500 16px Commissioner, sans-serif; cursor: pointer">Close</button>
+      </div>
+      <div style="overflow-x: auto; scrollbar-width: thin; scrollbar-color: #5c5344 #110f0b">
+        <div style="min-width: max-content; font-family: 'Reddit Mono', monospace; font-size: 14px; line-height: 1.8">
+          <sc-for list="{{lines}}" as="l" hint-placeholder-count="7">
+            <div style="display: flex; gap: 14px; padding: 0 20px; background: {{l.bg}}"><span style="width: 27px; flex: none; color: {{l.num}}">{{l.n}}</span><span style="white-space: pre; color: {{l.fg}}">{{l.t}}</span></div>
+          </sc-for>
+        </div>
+      </div>
+      <a href="https://github.com/expressjs/morgan/blob/b1272e70812dbc504321eeb5a43d14b0822c150d/index.js#L146-L149" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500">Open on GitHub</a>
+    </section>
+  </sc-if>
+
+  <form onSubmit="{{stop}}" style="display: flex; gap: 10px; padding: 14px 20px 26px; border-top: 1px solid #2f2a22">
+    <input aria-label="Ask a follow-up question" placeholder="Ask a follow-up" style="flex: 1; min-width: 0; height: 50px; box-sizing: border-box; padding: 0 14px; background: #1f1b15; border: 1px solid #7f7669; border-radius: 10px; color: #ede4d8; font: 400 17px Commissioner, sans-serif">
+    <button type="submit" style="height: 50px; padding: 0 20px; background: #e3c287; border: 0; border-radius: 10px; color: #241c0c; font: 600 17px Commissioner, sans-serif; cursor: pointer">Ask</button>
+  </form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: true }; }
+  renderVals() {
+    const open = this.state.open;
+    const text = ['function logRequest () {', '  if (skip !== false && skip(req, res)) {', "    debug('skip request')", '    return', '  }', '', '  var line = formatLine(morgan, req, res)'];
+    return {
+      open, expanded: open ? 'true' : 'false',
+      toggle: () => this.setState({ open: !open }),
+      stop: (e) => e.preventDefault(),
+      chipBg: open ? '#2c2518' : 'transparent', chipLine: open ? '#e3c287' : '#5c5344',
+      lines: text.map((t, i) => {
+        const n = 145 + i, hot = n >= 146 && n <= 149;
+        return { n, t: t || ' ', bg: hot ? '#352d1e' : 'transparent', num: hot ? '#e3c287' : '#8d8374', fg: hot ? '#f6eddf' : '#cfc4b5' };
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>

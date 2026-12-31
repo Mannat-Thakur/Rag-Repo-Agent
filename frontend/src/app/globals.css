@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* Every colour of the website. A name here becomes a class: --color-surface gives
+   bg-surface, text-surface and border-surface. "initial" removes Tailwind's own
+   colours and fonts, so components can only use the ones below. */
+@theme {
+  --color-*: initial;
+
+  /* backgrounds */
+  --color-page: #16130e;
+  --color-surface: #1f1b15;
+  --color-selected: #2c2518;
+  --color-code: #110f0b;
+  --color-cited: #352d1e; /* the code lines an answer used */
+
+  /* text */
+  --color-ink: #ede4d8;
+  --color-answer: #ddd2c4;
+  --color-secondary: #c9beaf;
+  --color-muted: #a89e90;
+  --color-cited-ink: #f6eddf;
+  --color-line-number: #8d8374;
+
+  /* the one accent colour */
+  --color-accent: #e3c287;
+  --color-accent-hover: #f3dcae;
+  --color-on-accent: #241c0c;
+
+  /* borders */
+  --color-divider: #2f2a22;
+  --color-card-border: #3a342a;
+  --color-strong-border: #5c5344;
+  --color-input-border: #7f7669;
+}
+
+/* Every font. layout.tsx downloads the files and creates the --font-file-... names. */
+@theme inline {
+  --font-*: initial;
+  --font-sans: var(--font-file-commissioner), sans-serif;
+  --font-heading: var(--font-file-mona-sans), sans-serif;
+  --font-mono: var(--font-file-reddit-mono), monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink;
+    line-height: normal; /* Tailwind's default is taller than the design */
+  }
+
+  /* Show clearly where you are when using the keyboard. */
+  :focus-visible {
+    @apply outline-2 outline-offset-3 outline-accent;
+  }
+
+  ::placeholder {
+    @apply text-muted opacity-100;
+  }
+}
