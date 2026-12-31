@@ -15,10 +15,6 @@
     "verbatimModuleSyntax": true, // imports used only as types must say "import type"
     "allowImportingTsExtensions": true, // Node needs the real file name: './env.ts'
 
-    // JavaScript files can be imported, but are not checked until they are converted
-    "allowJs": true,
-    "checkJs": false,
-
     "skipLibCheck": true // do not check the type files of packages
   },
   "include": ["src"]

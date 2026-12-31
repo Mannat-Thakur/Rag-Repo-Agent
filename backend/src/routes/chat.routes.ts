@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { chat } from '../controllers/chat.controller.js';
-import { chatLimiter } from '../middleware/rateLimit.js';
+import { chat } from '../controllers/chat.controller.ts';
+import { chatLimiter } from '../middleware/rateLimit.ts';
 
 const router = Router();
 

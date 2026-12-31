@@ -1,10 +1,15 @@
+import type { Request, Response } from 'express';
+import type { ChatRequest, ChatResponse, ErrorResponse, Unchecked } from '../api-types.ts';
 import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.ts';
 import { ChatError, ChatUnavailableError, chatWithRepo } from '../services/chat.service.ts';
 
 const REPO_ID_PATTERN = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
 const MAX_QUESTION_CHARS = 1000;
 
-export async function chat(req, res) {
+export async function chat(
+  req: Request<object, unknown, Unchecked<ChatRequest> | undefined>,
+  res: Response<ChatResponse | ErrorResponse>,
+) {
   const { repoId, sessionId, question } = req.body ?? {};
 
   const id = typeof repoId === 'string' ? repoId.trim().toLowerCase() : '';

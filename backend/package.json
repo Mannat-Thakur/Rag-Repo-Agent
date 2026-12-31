@@ -2,12 +2,12 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "",
-  "main": "src/app.js",
+  "main": "src/app.ts",
   "scripts": {
-    "start": "node src/app.js",
-    "dev": "nodemon src/app.js",
-    "worker": "node src/worker.js",
-    "worker:dev": "nodemon --signal SIGTERM src/worker.js",
+    "start": "node src/app.ts",
+    "dev": "nodemon src/app.ts",
+    "worker": "node src/worker.ts",
+    "worker:dev": "nodemon --signal SIGTERM src/worker.ts",
     "migrate": "node scripts/migrate.mjs up",
     "migrate:undo": "node scripts/migrate.mjs down",
     "typecheck": "tsc",
@@ -31,6 +31,8 @@
     "simple-git": "^4.3.0"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "nodemon": "^3.1.14",

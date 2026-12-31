@@ -1,5 +1,5 @@
 import type { PoolClient, QueryResult, QueryResultRow } from 'pg';
-import type { ChatAnswer, Source, ToolCall } from '../types.ts';
+import type { ChatAnswer, IngestResult, Role, Source, ToolCall } from '../types.ts';
 import { pool } from './pool.ts';
 
 // The shape of the data in the tables. TypeScript trusts these and cannot look into
@@ -19,8 +19,6 @@ export interface ChatSession {
   createdAt: Date;
 }
 
-export type Role = 'user' | 'assistant';
-
 export interface Message {
   id: string; // bigint: pg returns it as text, because it can be too large for a number
   role: Role;
@@ -31,12 +29,7 @@ export interface Message {
 }
 
 // What the functions below take as input.
-export interface IngestedRepo {
-  repoId: string;
-  commitSha: string;
-  files: number;
-  chunks: number;
-}
+type IngestedRepo = Omit<IngestResult, 'seconds'>;
 
 interface NewMessage {
   sessionId: string;

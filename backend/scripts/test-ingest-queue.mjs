@@ -37,7 +37,7 @@ if (!isCrashWorker) {
   process.env.INGEST_QUEUE_NAME = `ingest-test-${randomUUID()}`;
   process.env.INGEST_RETRY_DELAY_MS = '200';
 }
-const { startIngestWorker } = await import('../src/workers/ingest.worker.js');
+const { startIngestWorker } = await import('../src/workers/ingest.worker.ts');
 // Notice a dead worker within seconds; normally this takes 30s to 60s.
 const QUICK_RECOVERY = { lockDuration: 1500, stalledInterval: 1000 };
 
@@ -60,7 +60,7 @@ const { Queue, Worker } = await import('bullmq');
 const { Redis } = await import('ioredis');
 const { GEMINI_BUSY_MESSAGE } = await import('../src/config/gemini.ts');
 const { IngestError } = await import('../src/services/ingest.service.ts');
-const { startIngest, getIngestStatus } = await import('../src/controllers/ingest.controller.js');
+const { startIngest, getIngestStatus } = await import('../src/controllers/ingest.controller.ts');
 const { closeIngestQueue } = await import('../src/services/ingest-queue.service.ts');
 
 // The real controllers, without the rate limiter (it allows only 10 ingestions an hour).

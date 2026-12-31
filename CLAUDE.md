@@ -54,10 +54,9 @@ docker compose down              # stop them, keep the data. Adding -v deletes t
 There is no automated test suite yet, only the scripts in `backend/scripts/`.
  
 ## Architecture
-Express 5, ES modules. The backend is moving from JavaScript to TypeScript, folder by folder.
-`src/config/`, `src/db/` and `src/services/` are TypeScript, the rest is still JavaScript. Node runs
-the `.ts` files directly, so there is no build step. `src/types.ts` has the types that several
-services share. In `backend/src/services/`:
+Express 5, TypeScript, ES modules. Node runs the `.ts` files directly, so there is no build step.
+The scripts in `backend/scripts/` are still JavaScript. `src/types.ts` has the types that several
+files share, and `src/api-types.ts` has every API request and response. In `backend/src/services/`:
 - `github.service.ts`: shallow clone, file filtering, cleanup, commit SHA
 - `chunking.service.ts`: line-based chunks (max 700 chars) with exact line numbers
 - `embedding.service.ts`: `gemini-embedding-001`, 3072 dimensions, batches of up to 50. Ingestion embeds at
@@ -73,8 +72,8 @@ services share. In `backend/src/services/`:
 - `agent.service.ts`: the agent loop, numbered sources and the final answer with citations
 - `agent-tools.service.ts`: the agent's read-only tools
 
-Two processes share Redis: the API (`src/app.js`) only adds ingestion jobs, and the worker
-(`src/worker.js`, `src/workers/ingest.worker.js`) runs them.
+Two processes share Redis: the API (`src/app.ts`) only adds ingestion jobs, and the worker
+(`src/worker.ts`, `src/workers/ingest.worker.ts`) runs them.
 
 PostgreSQL code is in `backend/src/db/`: `queries.ts` has every query and the row types,
 `migrations/` has the tables as SQL files, `pool.ts` the connections, `migrate.ts` the migration runner.
@@ -115,12 +114,10 @@ Both are done:
       Step 1 done: PostgreSQL in `docker-compose.yml`, tables, migration, queries.
       Step 2 done: chats are saved, loaded and deleted through the API.
       Step 3 done: follow-up questions
-- [ ] TypeScript: convert the backend, one folder at a time.
+- [x] TypeScript: convert the backend, one folder at a time.
       Step 1 done: strict `tsconfig.json`, `npm run typecheck`, `src/config` and `src/db`.
-      Step 2 in progress: shared types and `src/services`. Only `chunking.service.ts` is left. The
-      owner types it as practice: guide one `TODO(human)` at a time, do not fill them in.
-      Until then the typecheck shows errors in that file only.
-      Still to do: workers, middleware, controllers, routes, `app.js` and `worker.js`
+      Step 2 done: shared types and `src/services`.
+      Step 3 done: API types and the rest of `src`. No JavaScript is left there
 - [ ] E: frontend in Next.js (App Router) + TypeScript
 - [ ] F: Docker, docker-compose, CI
 - [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
@@ -171,8 +168,8 @@ Both are done:
 
 ### Phase D design
 - Decided: the `pg` driver with plain SQL, and `node-pg-migrate` with SQL files. Not Prisma, because
-  Prisma 8 needs TypeScript, and this backend was plain JavaScript then. It is moving to TypeScript
-  now, but plain SQL stays: it is simple enough for three tables.
+  Prisma 8 needs TypeScript, and this backend was plain JavaScript then. It is
+  TypeScript now, but plain SQL stays: it is simple enough for three tables.
 - `repos`: the id is `owner/repo` in lowercase, the same as `repoId` in Qdrant.
 - `chat_sessions`: random UUIDs, because there are no accounts and the id is the only protection.
 - `messages`: `sources` and `tool_calls` are JSON arrays. Order by `id`, not by time.
@@ -203,14 +200,18 @@ Both are done:
 ### TypeScript design
 - Node 24 removes the types and runs the rest. `tsc` only checks, and never writes files.
 - `erasableSyntaxOnly` forbids syntax that needs a build step, such as enums.
-- JavaScript files are not checked (`checkJs` is off), so mistakes there still pass the typecheck.
+- The typecheck covers `src/` only, not the `.mjs` scripts.
+- `src/api-types.ts` must not import server-only code, because the website will use the same types.
+- A request body is `Unchecked<...>`: the field names are known, but every value is `unknown`.
+- Dates are `Date` in the backend and text in the API. The controller converts them.
+- nodemon runs `.ts` files with `ts-node` by default. `nodemon.json` tells it to use `node`.
 - `pool.query<Repo>()` is a promise by us, not a check: TypeScript cannot see the database. The two
   `as` casts in `vectorstore.service.ts` are the same kind of promise about Qdrant.
 - The model's tool arguments are `unknown`, so TypeScript refuses to use them before a real check.
 
 ### Phase E notes
 - Delete the placeholder `frontend/` folder and generate a new Next.js app.
-- Express stays the backend.
+- Express stays the backend. Use the types in `backend/src/api-types.ts` for its requests and responses.
 - The browser calls Express directly, so rate limiting sees real client IPs.
  
 ## Known documentation gaps

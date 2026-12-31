@@ -57,7 +57,7 @@ mock.module('../src/db/queries.ts', {
     deleteSession: async () => false,
   },
 });
-const { default: chatRoutes } = await import('../src/routes/chat.routes.js');
+const { default: chatRoutes } = await import('../src/routes/chat.routes.ts');
 const { buildHistory } = await import('../src/services/followup.service.ts');
 const app = express().use(express.json()).use('/chat', chatRoutes).listen(0, '127.0.0.1');
 await once(app, 'listening');

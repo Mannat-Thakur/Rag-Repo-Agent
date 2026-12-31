@@ -1,9 +1,10 @@
-import express from "express";
+import express, { type Response } from "express";
 import cors from "cors";
+import type { HealthResponse } from "./api-types.ts";
 import { config } from "./config/env.ts";
-import ingestRoutes from "./routes/ingest.routes.js";
-import chatRoutes from "./routes/chat.routes.js";
-import chatsRoutes from "./routes/chats.routes.js";
+import ingestRoutes from "./routes/ingest.routes.ts";
+import chatRoutes from "./routes/chat.routes.ts";
+import chatsRoutes from "./routes/chats.routes.ts";
 
 const app = express();
 
@@ -14,7 +15,7 @@ if (config.trustProxy) app.set("trust proxy", config.trustProxy);
 app.use(cors());
 app.use(express.json());
 
-app.get("/health", (req, res) => {
+app.get("/health", (_req, res: Response<HealthResponse>) => {
   res.json({ status: "ok", service: "rag-repo-agent-backend" });
 });
 

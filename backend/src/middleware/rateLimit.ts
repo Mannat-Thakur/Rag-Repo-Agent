@@ -1,7 +1,7 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 
 const base = {
-  standardHeaders: 'draft-7', // sends RateLimit headers so clients can back off
+  standardHeaders: 'draft-7' as const, // sends RateLimit headers so clients can back off
   legacyHeaders: false,
 };
 

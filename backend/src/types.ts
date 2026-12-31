@@ -53,3 +53,17 @@ export interface ChatAnswer {
   sources: Source[];
   toolCalls: ToolCall[];
 }
+
+// Who wrote a message.
+export type Role = 'user' | 'assistant';
+
+export type JobStatus = 'queued' | 'running' | 'completed' | 'failed';
+
+// What a finished ingestion reports.
+export interface IngestResult {
+  repoId: string;
+  commitSha: string;
+  files: number;
+  chunks: number;
+  seconds: number;
+}

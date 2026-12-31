@@ -3,9 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { Queue, type JobsOptions } from 'bullmq';
 import { config } from '../config/env.ts';
 import { createRedis } from '../config/redis.ts';
-import type { IngestResult } from './ingest.service.ts';
+import type { IngestResult, JobStatus } from '../types.ts';
 
-type JobStatus = 'queued' | 'running' | 'completed' | 'failed';
+// What the API gives the worker.
+export interface IngestJobData {
+  repoUrl: string;
+}
 
 interface JobReport {
   id: string;
@@ -42,7 +45,7 @@ const connection = createRedis('ingest queue', {
   enableOfflineQueue: false,
   commandTimeout: REDIS_TIMEOUT_MS,
 });
-const queue = new Queue<{ repoUrl: string }, IngestResult>(config.ingestQueueName, { connection });
+const queue = new Queue<IngestJobData, IngestResult>(config.ingestQueueName, { connection });
 queue.on('error', () => {}); // createRedis already logs connection problems
 
 // Allow a brief reconnect, then give up.

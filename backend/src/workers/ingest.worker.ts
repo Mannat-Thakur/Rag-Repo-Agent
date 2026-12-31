@@ -1,20 +1,38 @@
-import { isNotConnectionError, Queue, UnrecoverableError, Worker } from 'bullmq';
+import {
+  isNotConnectionError,
+  Queue,
+  UnrecoverableError,
+  Worker,
+  type Job,
+  type WorkerOptions,
+} from 'bullmq';
 import { config } from '../config/env.ts';
 import { isPermanentGeminiError } from '../config/gemini.ts';
 import { createRedis } from '../config/redis.ts';
 import { saveRepo } from '../db/queries.ts';
-import { toFailedReason } from '../services/ingest-queue.service.ts';
+import { toFailedReason, type IngestJobData } from '../services/ingest-queue.service.ts';
 import { IngestError, ingestErrorMessage, ingestRepo } from '../services/ingest.service.ts';
+import type { IngestResult } from '../types.ts';
+
+interface WorkerSetup {
+  ingest?: typeof ingestRepo;
+  save?: typeof saveRepo;
+  options?: Partial<WorkerOptions>;
+}
+
+export interface IngestWorker {
+  stop: () => Promise<void>;
+}
 
 // Trying again cannot fix these.
-const isPermanent = (err) => err instanceof IngestError || isPermanentGeminiError(err);
+const isPermanent = (err: unknown) => err instanceof IngestError || isPermanentGeminiError(err);
 
 // Start processing jobs. The options can be replaced in tests.
 export async function startIngestWorker({
   ingest = ingestRepo,
   save = saveRepo,
   options = {},
-} = {}) {
+}: WorkerSetup = {}): Promise<IngestWorker> {
   const connection = createRedis('ingest worker');
 
   // One job at a time, even if several workers run: they share the embedding quota.
@@ -23,13 +41,15 @@ export async function startIngestWorker({
   await queue.setGlobalConcurrency(1);
   await queue.close();
 
-  async function processJob(job) {
+  async function processJob(job: Job<IngestJobData, IngestResult>): Promise<IngestResult> {
     const attempt = `job ${job.id}, attempt ${job.attemptsMade + 1} of ${job.opts.attempts}`;
     console.log(`Ingestion started: ${job.data.repoUrl} (${attempt})`);
     try {
       const result = await ingest(job.data.repoUrl, (stage) => {
         // losing a progress update must not fail the ingestion
-        job.updateProgress(stage).catch((err) => console.error('Progress not saved:', err.message));
+        job.updateProgress(stage).catch((err: unknown) => {
+          console.error('Progress not saved:', err instanceof Error ? err.message : err);
+        });
       });
       // Chats need this row. If saving fails, the job is tried again, which is
       // cheap because the stored vectors are reused.
@@ -43,7 +63,7 @@ export async function startIngestWorker({
     }
   }
 
-  const worker = new Worker(config.ingestQueueName, processJob, {
+  const worker = new Worker<IngestJobData, IngestResult>(config.ingestQueueName, processJob, {
     connection,
     concurrency: 1,
     maxStalledCount: 2, // if a worker dies during a job, the job is run again up to twice

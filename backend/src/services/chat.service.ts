@@ -10,6 +10,7 @@ import {
   type Message,
   type Repo,
 } from "../db/queries.ts";
+import type { ChatResponse } from "../api-types.ts";
 import type { ChatAnswer } from "../types.ts";
 import { runAgent } from "./agent.service.ts";
 import { embedQuery } from "./embedding.service.ts";
@@ -28,15 +29,12 @@ const MIN_SCORE = 0.58;
 
 const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-interface ChatRequest {
+interface ChatInput {
   repoId: string;
   sessionId?: unknown; // sent by the user, checked in findSession
   question: string;
   onRewrite?: (standaloneQuestion: string) => void;
 }
-
-// null when the chat could not be saved.
-type SavedChatAnswer = ChatAnswer & { sessionId: string | null };
 
 interface SavedChat {
   sessionId: string;
@@ -106,7 +104,7 @@ export async function chatWithRepo({
   sessionId = null,
   question,
   onRewrite = () => {},
-}: ChatRequest): Promise<SavedChatAnswer> {
+}: ChatInput): Promise<ChatResponse> {
   // Check the database first: if it is down, we stop before using Gemini quota.
   let repo: Repo | null;
   let session: ChatSession | null;

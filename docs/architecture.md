@@ -14,14 +14,13 @@ POST /chat   -> check repo and session -> rewrite follow-up -> embed question ->
 The backend has two processes: an Express 5 API and an ingestion worker. The
 code for each step is in `backend/src/services/`.
 
-The code is moving from JavaScript to TypeScript, one folder at a time. So far `src/config/`,
-`src/db/` and most of `src/services/` are converted. Types that several services share are
-in `src/types.ts`.
+It is written in TypeScript. `src/types.ts` has the types that several files share, and
+`src/api-types.ts` has every API request and response.
 
 ## Ingestion
 
 `POST /ingest` checks the URL, adds a job to a BullMQ queue in Redis and returns
-the job ID. `GET /ingest/:jobId` reports progress. The worker (`src/worker.js`)
+the job ID. `GET /ingest/:jobId` reports progress. The worker (`src/worker.ts`)
 takes one job at a time:
 
 1. **Clone** (`github.service.ts`): a shallow clone, which fetches only the latest

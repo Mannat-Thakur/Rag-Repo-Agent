@@ -23,7 +23,7 @@ behind it.
 
 ## Tech stack
 
-- **Backend:** Node.js, Express 5, moving from JavaScript to TypeScript (no build step)
+- **Backend:** Node.js, Express 5, TypeScript (no build step)
 - **Job queue:** BullMQ + Redis
 - **Database:** PostgreSQL with plain SQL (`pg`, `node-pg-migrate`)
 - **Vector database:** Qdrant Cloud
@@ -70,6 +70,9 @@ npm run worker
 | `GET /chats/:sessionId` | Load a saved chat. |
 | `DELETE /chats/:sessionId` | Delete a saved chat. |
 | `GET /health` | Check that the server is running. |
+
+The exact shape of every request and response is in
+[backend/src/api-types.ts](backend/src/api-types.ts).
 
 ## Current limits
 

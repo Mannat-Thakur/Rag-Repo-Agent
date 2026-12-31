@@ -1,7 +1,6 @@
 import { config } from '../config/env.ts';
 import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.ts';
-import type { IngestedRepo } from '../db/queries.ts';
-import type { Chunk } from '../types.ts';
+import type { Chunk, IngestResult } from '../types.ts';
 import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.ts';
 import { chunkFile } from './chunking.service.ts';
 import { embedDocuments } from './embedding.service.ts';
@@ -16,10 +15,6 @@ import {
 export class IngestError extends Error {}
 
 export type IngestStage = 'cloning' | 'filtering' | 'chunking' | 'embedding' | 'storing' | 'done';
-
-export interface IngestResult extends IngestedRepo {
-  seconds: number;
-}
 
 // The message a user may see when ingestion fails; anything unexpected stays generic.
 export function ingestErrorMessage(err: unknown): string {

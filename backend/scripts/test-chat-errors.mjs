@@ -59,7 +59,7 @@ mock.module('../src/db/queries.ts', {
     deleteSession: async () => false,
   },
 });
-const { default: chatRoutes } = await import('../src/routes/chat.routes.js');
+const { default: chatRoutes } = await import('../src/routes/chat.routes.ts');
 const { isGeminiBusy } = await import('../src/config/gemini.ts');
 const app = await listen(express().use(express.json()).use('/chat', chatRoutes));
 

@@ -1,4 +1,5 @@
 {
   "watch": ["src"],
-  "ext": "js,ts,json"
+  "ext": "ts,json",
+  "execMap": { "ts": "node" }
 }
