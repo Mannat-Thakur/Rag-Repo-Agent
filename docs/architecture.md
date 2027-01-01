@@ -43,6 +43,8 @@ How the queue behaves:
   fix, such as a missing repo, fail at once.
 - **Crashes:** jobs are stored in Redis. If the worker stops during a job, the job
   starts again on the next worker.
+- **Progress:** the worker saves the step and the counts with the job. The time left is an
+  estimate based on the embedding limit per minute.
 - **Redis down:** the API answers 503 quickly instead of waiting.
 - **Cleanup:** completed jobs are kept for a day and failed ones for a week.
 
@@ -102,14 +104,16 @@ answer. Only the user's original words are saved, never the rewritten question.
 
 ## Website
 
-The website is a Next.js app in `frontend/`. Today it has the Home screen. The browser calls
-the API directly, so rate limiting sees each visitor's own address.
+The website is a Next.js app in `frontend/`. Today it has the Home and Reading screens. The browser
+calls the API directly, so rate limiting sees each visitor's own address.
 
 - `src/app/` has the pages, `src/components/` the parts they are made of, and `src/lib/`
   the code without a visual part. `src/lib/api.ts` has every call to the API.
 - It uses the request and response types of the backend, so both sides always agree.
 - It checks the repo link to give a quick answer. The API checks it again, because
   anyone can call the API without the website.
+- The Reading screen asks for progress every 2.5 seconds (polling). It pauses while the tab
+  is hidden, and keeps trying if the API is down for a moment.
 
 ## Design decisions
 
@@ -128,6 +132,8 @@ the API directly, so rate limiting sees each visitor's own address.
 - **TypeScript without a build step.** Node 24 removes the types and runs the files directly.
   Node does not check them, so `npm run typecheck` does that separately. The cost is that
   syntax which needs compiling, such as enums, is not allowed.
+- **Polling instead of WebSockets.** Progress changes only every few seconds, so asking
+  again is simpler than keeping a connection open. The cost is some extra requests.
 - **The gate is only a first filter.** It stops clearly unrelated questions cheaply.
   An unrelated question can still pass it, and then the agent declines to answer.
 - **The agent has a fixed limit.** Without one, a single question could use an
@@ -151,6 +157,6 @@ Repo content, user input and the model's tool arguments are all untrusted.
 
 None of these are built yet:
 
-- **Website:** the reading progress and chat screens
+- **Website:** the chat screen
 - **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency, see [evaluation.md](evaluation.md)

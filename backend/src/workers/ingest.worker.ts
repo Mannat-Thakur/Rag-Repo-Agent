@@ -45,9 +45,9 @@ export async function startIngestWorker({
     const attempt = `job ${job.id}, attempt ${job.attemptsMade + 1} of ${job.opts.attempts}`;
     console.log(`Ingestion started: ${job.data.repoUrl} (${attempt})`);
     try {
-      const result = await ingest(job.data.repoUrl, (stage) => {
+      const result = await ingest(job.data.repoUrl, (progress) => {
         // losing a progress update must not fail the ingestion
-        job.updateProgress(stage).catch((err: unknown) => {
+        job.updateProgress(progress).catch((err: unknown) => {
           console.error('Progress not saved:', err instanceof Error ? err.message : err);
         });
       });

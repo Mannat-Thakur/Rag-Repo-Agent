@@ -39,8 +39,9 @@ mock.module('../src/services/github.service.ts', {
 });
 mock.module('../src/services/embedding.service.ts', {
   namedExports: {
-    embedDocuments: async (texts) => {
+    embedDocuments: async (texts, onEmbedded) => {
       if (failEmbedding) throw new Error('embedding failed');
+      onEmbedded(texts.length, 0);
       embedded.push(...texts);
       return texts.map(vectorFor);
     },
@@ -54,10 +55,12 @@ console.log = (line) => logs.push(line);
 const ok = (text) => realLog('ok:', text);
 
 const repoIds = [`reingest-test/${randomUUID()}`, `reingest-test/${randomUUID()}`];
+let progress = []; // everything the ingestion reported
 async function ingest(repoId = repoIds[0]) {
   embedded = [];
+  progress = [];
   logs.length = 0;
-  return ingestRepo(`https://github.com/${repoId}`);
+  return ingestRepo(`https://github.com/${repoId}`, (p) => progress.push(p));
 }
 const stored = async (repoId = repoIds[0]) => [...(await getIndexedFiles(repoId))].sort();
 const count = async () => (await searchChunks(repoIds[0], vectorFor('any'), 100)).length;
@@ -69,6 +72,13 @@ try {
   assert.match(logs[0], /reused 0\/4 chunks, embedding 3$/);
   assert.equal(await count(), 4);
   ok('first time: everything is embedded, identical text only once');
+
+  assert.deepEqual([...new Set(progress.map((p) => p.stage))],
+    ['cloning', 'filtering', 'chunking', 'embedding', 'storing', 'done']);
+  assert.deepEqual([progress[0].files, progress[0].chunks], [null, null]);
+  const { files: fileCount, chunks, chunksToEmbed, embeddedChunks } = progress.at(-1);
+  assert.deepEqual([fileCount, chunks, chunksToEmbed, embeddedChunks], [4, 4, 3, 3]);
+  ok('progress: all stages in order, 4 files, 4 pieces, 3 of 3 embedded');
 
   await ingest();
   assert.deepEqual(embedded, []);

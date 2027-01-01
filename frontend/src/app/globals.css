@@ -12,12 +12,14 @@
   --color-selected: #2c2518;
   --color-code: #110f0b;
   --color-cited: #352d1e; /* the code lines an answer used */
+  --color-track: #4b4335; /* the empty part of a progress bar */
 
   /* text */
   --color-ink: #ede4d8;
   --color-answer: #ddd2c4;
   --color-secondary: #c9beaf;
   --color-muted: #a89e90;
+  --color-quiet: #bdb2a3; /* steps that have not started, and small explanations */
   --color-cited-ink: #f6eddf;
   --color-line-number: #8d8374;
 
@@ -30,6 +32,7 @@
   --color-divider: #2f2a22;
   --color-card-border: #3a342a;
   --color-strong-border: #5c5344;
+  --color-active-border: #6e5f40;
   --color-input-border: #7f7669;
 }
 

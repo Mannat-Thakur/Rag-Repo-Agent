@@ -27,6 +27,11 @@ const DOCUMENT_TIMEOUT_MS = 60000;
 const QUERY_TIMEOUT_MS = 10000;
 const QUERY_RETRY_MS = 500;
 
+// Called with the number of embedded texts and an estimate of the time left.
+type OnEmbedded = (embedded: number, secondsLeft: number) => void;
+
+const CALL_MS = 2000; // about how long one batch takes, only used for the estimate
+
 const realSleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function callGemini(
@@ -99,6 +104,18 @@ export function createEmbedder({
     }
   }
 
+  // Nearly all the time goes into waiting for the limit, so count the waits.
+  function estimateSecondsLeft(remaining: number): number {
+    const recent = sent.filter((s) => now() - s.at < WINDOW_MS);
+    const room = chunksPerMinute - recent.reduce((sum, s) => sum + s.count, 0);
+    const waits = Math.max(0, Math.ceil((remaining - room) / chunksPerMinute));
+    const oldest = recent[0];
+    // the first wait has partly passed already, later ones take the full time
+    const firstWaitMs = oldest ? oldest.at + WINDOW_MS - now() : WINDOW_MS;
+    const waitMs = waits === 0 ? 0 : firstWaitMs + (waits - 1) * WINDOW_MS;
+    return Math.ceil((waitMs + Math.ceil(remaining / BATCH_SIZE) * CALL_MS) / 1000);
+  }
+
   // Embed the next texts that fit in the limit, retrying when Gemini is busy.
   async function embedNextBatch(texts: string[], start: number): Promise<number[][]> {
     for (let attempt = 1; ; attempt++) {
@@ -124,11 +141,16 @@ export function createEmbedder({
   }
 
   // Embed many chunk texts. Returns one vector per input, same order.
-  async function embedDocuments(texts: string[]): Promise<number[][]> {
+  async function embedDocuments(
+    texts: string[],
+    onEmbedded: OnEmbedded = () => {},
+  ): Promise<number[][]> {
     const vectors: number[][] = [];
+    onEmbedded(0, estimateSecondsLeft(texts.length));
     while (vectors.length < texts.length) {
       vectors.push(...(await runInTurn(() => embedNextBatch(texts, vectors.length))));
       log(`embedded ${vectors.length}/${texts.length}`);
+      onEmbedded(vectors.length, estimateSecondsLeft(texts.length - vectors.length));
     }
     return vectors;
   }

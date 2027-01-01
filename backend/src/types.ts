@@ -59,6 +59,19 @@ export type Role = 'user' | 'assistant';
 
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed';
 
+// The steps of an ingestion, in order.
+export type IngestStage = 'cloning' | 'filtering' | 'chunking' | 'embedding' | 'storing' | 'done';
+
+// How far a running ingestion is. The worker saves this with the job, and the API reads it.
+export interface IngestProgress {
+  stage: IngestStage;
+  files: number | null; // each number is null until it is known
+  chunks: number | null;
+  chunksToEmbed: number | null; // fewer than chunks: repeated or stored text is skipped
+  embeddedChunks: number | null;
+  embeddingEndsAt: number | null; // our best guess, as a time in milliseconds
+}
+
 // What a finished ingestion reports.
 export interface IngestResult {
   repoId: string;

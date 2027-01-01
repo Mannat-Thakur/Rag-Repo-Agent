@@ -3,20 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { Queue, type JobsOptions } from 'bullmq';
 import { config } from '../config/env.ts';
 import { createRedis } from '../config/redis.ts';
-import type { IngestResult, JobStatus } from '../types.ts';
+import type { IngestStatusResponse } from '../api-types.ts';
+import type { IngestProgress, IngestResult, JobStatus } from '../types.ts';
+import { parseRepoUrl } from './ingest.service.ts';
 
 // What the API gives the worker.
 export interface IngestJobData {
   repoUrl: string;
 }
 
-interface JobReport {
-  id: string;
-  status: JobStatus;
-  stage: string | null;
-  result: IngestResult | null; // only when completed
-  error: string | null; // only when failed
-}
+type JobReport = Omit<IngestStatusResponse, 'jobId'> & { id: string };
 
 const REDIS_TIMEOUT_MS = 2000; // someone is waiting for the HTTP response
 const JOB_ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -58,6 +54,22 @@ async function waitForRedis(): Promise<void> {
 
 const STATUS: Record<string, JobStatus> = { active: 'running', completed: 'completed', failed: 'failed' };
 
+// What the worker saved with the job, or null before its first update.
+function readProgress(progress: unknown): IngestProgress | null {
+  // jobs from before the website saved only the name of the stage
+  if (typeof progress !== 'object' || progress === null) return null;
+  return progress as IngestProgress; // only our worker writes this
+}
+
+// How many repos are read before this one.
+async function countJobsAhead(id: string): Promise<number> {
+  const [running, waiting] = await Promise.all([
+    queue.getActiveCount(),
+    queue.getRanges(['waiting'], 0, -1, true), // job ids, next one first
+  ]);
+  return running + Math.max(0, waiting.indexOf(id));
+}
+
 export async function getIngestJob(id: string): Promise<JobReport | null> {
   // ids come from the URL; only look up ones we could have created
   if (!JOB_ID_PATTERN.test(id)) return null;
@@ -70,15 +82,24 @@ export async function getIngestJob(id: string): Promise<JobReport | null> {
   if (!job || state === 'unknown') return null;
 
   const status = STATUS[state] ?? 'queued'; // waiting, or delayed before a retry
-  let stage: string | null = typeof job.progress === 'string' ? job.progress : null;
-  if (status === 'queued') stage = null; // before a retry, the old stage is out of date
-  if (status === 'completed') stage = 'done';
+  // before a retry, the old progress is out of date
+  const progress = status === 'queued' ? null : readProgress(job.progress);
+  const result = status === 'completed' ? job.returnvalue : null;
+  const endsAt = status === 'running' ? progress?.embeddingEndsAt : null;
   return {
     id,
     status,
-    stage,
-    result: status === 'completed' ? job.returnvalue : null,
+    stage: status === 'completed' ? 'done' : (progress?.stage ?? null),
+    result,
     error: status === 'failed' ? toUserMessage(job.failedReason) : null,
+    repoId: parseRepoUrl(job.data.repoUrl).repoId,
+    jobsAhead: state === 'waiting' ? await countJobsAhead(id) : null,
+    willRetry: state === 'delayed',
+    files: result?.files ?? progress?.files ?? null,
+    chunks: result?.chunks ?? progress?.chunks ?? null,
+    chunksToEmbed: progress?.chunksToEmbed ?? null,
+    embeddedChunks: progress?.embeddedChunks ?? null,
+    secondsLeft: endsAt ? Math.max(0, Math.round((endsAt - Date.now()) / 1000)) : null,
   };
 }
 

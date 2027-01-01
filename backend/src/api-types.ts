@@ -1,6 +1,6 @@
 // What the API receives and returns, as JSON. The website will use these same shapes,
 // so this file must not import anything that only works on the server.
-import type { ChatAnswer, IngestResult, JobStatus, Role } from './types.ts';
+import type { ChatAnswer, IngestResult, IngestStage, JobStatus, Role } from './types.ts';
 
 // Every failed request.
 export interface ErrorResponse {
@@ -27,9 +27,19 @@ export interface StartIngestResponse {
 export interface IngestStatusResponse {
   jobId: string;
   status: JobStatus;
-  stage: string | null; // such as "embedding", or null while waiting
+  stage: IngestStage | null; // null while waiting
   result: IngestResult | null; // only when completed
   error: string | null; // only when failed
+  repoId: string; // "owner/repo"
+  jobsAhead: number | null; // only while waiting in line: how many repos go first
+  willRetry: boolean; // an attempt failed, and the job is waiting to start again
+
+  // Progress. Each number is null until it is known.
+  files: number | null;
+  chunks: number | null;
+  chunksToEmbed: number | null; // fewer than chunks: repeated or stored text is skipped
+  embeddedChunks: number | null;
+  secondsLeft: number | null; // an estimate, only while embedding
 }
 
 // POST /chat

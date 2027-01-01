@@ -31,7 +31,7 @@ function setup({ fail = () => null, chunksPerMinute = 80 } = {}) {
       return texts.map((text) => [text]);
     },
   });
-  return { ...embedder, calls, logs, sleeps };
+  return { ...embedder, calls, logs, sleeps, now: () => time };
 }
 
 // The most chunks sent in any 60 seconds
@@ -48,6 +48,19 @@ assert.deepEqual(t.logs.filter((l) => l.startsWith('embedded')),
 assert.equal(t.logs.filter((l) => l.includes('waiting')).length, t.sleeps.length);
 console.log('ok: 159 chunks, at most 80 in any 60s, all vectors in order');
 for (const line of t.logs) console.log('    log:', line);
+
+// the estimate of the time left, compared with how long it really took on the fake clock
+for (const count of [30, 159, 213, 630]) {
+  t = setup();
+  const estimates = [];
+  await t.embedDocuments(chunks(count), (done, secondsLeft) => estimates.push({ done, secondsLeft, at: t.now() }));
+  const end = t.now();
+  assert.equal(estimates[0].done, 0);
+  assert.deepEqual([estimates.at(-1).done, estimates.at(-1).secondsLeft], [count, 0]);
+  const worst = Math.max(...estimates.map((e) => Math.abs((end - e.at) / 1000 - e.secondsLeft)));
+  assert.ok(worst <= 20, `${count} chunks: off by ${worst}s`);
+  console.log(`ok: ${count} chunks: first estimate ${estimates[0].secondsLeft}s, really ${(end - estimates[0].at) / 1000}s, never off by more than ${worst}s`);
+}
 
 // 2) the limit is configurable, and shared by ingestions running together
 t = setup({ chunksPerMinute: 30 });

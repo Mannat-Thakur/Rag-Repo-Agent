@@ -46,8 +46,8 @@ export async function getIngestStatus(
     const job = await getIngestJob(req.params.jobId);
     if (!job) return res.status(404).json({ error: 'Job not found' });
 
-    const { id, status, stage, result, error } = job;
-    res.json({ jobId: id, status, stage, result, error });
+    const { id, ...report } = job;
+    res.json({ jobId: id, ...report });
   } catch (err) {
     queueUnavailable(res, err);
   }

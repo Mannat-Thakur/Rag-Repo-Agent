@@ -1,6 +1,6 @@
 import { config } from '../config/env.ts';
 import { GEMINI_BUSY_MESSAGE, isGeminiBusy } from '../config/gemini.ts';
-import type { Chunk, IngestResult } from '../types.ts';
+import type { Chunk, IngestProgress, IngestResult } from '../types.ts';
 import { cloneRepo, listRelevantFiles, cleanupClone, getHeadSha } from './github.service.ts';
 import { chunkFile } from './chunking.service.ts';
 import { embedDocuments } from './embedding.service.ts';
@@ -14,7 +14,8 @@ import {
 // Errors we raise on purpose; their messages are safe to show to users.
 export class IngestError extends Error {}
 
-export type IngestStage = 'cloning' | 'filtering' | 'chunking' | 'embedding' | 'storing' | 'done';
+// Updates some of the progress and passes all of it on.
+type Report = (changes: Partial<IngestProgress>) => void;
 
 // The message a user may see when ingestion fails; anything unexpected stays generic.
 export function ingestErrorMessage(err: unknown): string {
@@ -45,14 +46,21 @@ export function parseRepoUrl(repoUrl: unknown): { repoId: string; cloneUrl: stri
 
 // One vector per chunk, embedding only text this repo has no vector for yet.
 // The vector depends only on the text, so it stays valid if a chunk moves.
-async function getVectors(repoId: string, chunks: Chunk[]): Promise<number[][]> {
+async function getVectors(
+  repoId: string,
+  chunks: Chunk[],
+  report: Report,
+): Promise<number[][]> {
   const texts = chunks.map((c) => c.content);
   const vectors = await getStoredVectors(repoId, texts);
   const reused = texts.filter((text) => vectors.has(text)).length;
 
   const missing = [...new Set(texts)].filter((text) => !vectors.has(text));
   console.log(`${repoId}: reused ${reused}/${texts.length} chunks, embedding ${missing.length}`);
-  const embedded = await embedDocuments(missing);
+  report({ chunksToEmbed: missing.length, embeddedChunks: 0 });
+  const embedded = await embedDocuments(missing, (embeddedChunks, secondsLeft) => {
+    report({ embeddedChunks, embeddingEndsAt: Date.now() + secondsLeft * 1000 });
+  });
   missing.forEach((text, i) => {
     const vector = embedded[i];
     if (vector) vectors.set(text, vector);
@@ -66,17 +74,30 @@ async function getVectors(repoId: string, chunks: Chunk[]): Promise<number[][]> 
 }
 
 // Full pipeline: clone -> filter -> chunk -> embed -> store.
-// onProgress(stage) lets a caller (e.g. a job worker) report status.
+// onProgress lets a caller (e.g. a job worker) report how far it is.
 export async function ingestRepo(
   repoUrl: string,
-  onProgress: (stage: IngestStage) => void = () => {},
+  onProgress: (progress: IngestProgress) => void = () => {},
 ): Promise<IngestResult> {
   const { repoId, cloneUrl } = parseRepoUrl(repoUrl);
   const startedAt = Date.now();
   let localPath: string | undefined;
 
+  let progress: IngestProgress = {
+    stage: 'cloning',
+    files: null,
+    chunks: null,
+    chunksToEmbed: null,
+    embeddedChunks: null,
+    embeddingEndsAt: null,
+  };
+  const report: Report = (changes) => {
+    progress = { ...progress, ...changes };
+    onProgress(progress);
+  };
+
   try {
-    onProgress('cloning');
+    report({ stage: 'cloning' });
     try {
       localPath = await cloneRepo(cloneUrl);
     } catch (err) {
@@ -89,7 +110,7 @@ export async function ingestRepo(
     }
     const commitSha = await getHeadSha(localPath);
 
-    onProgress('filtering');
+    report({ stage: 'filtering' });
     const files = await listRelevantFiles(localPath);
     if (files.length === 0) {
       throw new IngestError('No ingestible files found in this repository');
@@ -98,7 +119,7 @@ export async function ingestRepo(
       throw new IngestError(`Repository too large: ${files.length} files (limit ${MAX_FILES})`);
     }
 
-    onProgress('chunking');
+    report({ stage: 'chunking', files: files.length });
     const chunks: Chunk[] = [];
     for (const file of files) chunks.push(...(await chunkFile(file)));
     for (const chunk of chunks) chunk.metadata.commitSha = commitSha;
@@ -107,17 +128,17 @@ export async function ingestRepo(
       throw new IngestError(`Repository too large: ${chunks.length} chunks (limit ${maxChunks})`);
     }
 
-    onProgress('embedding');
+    report({ stage: 'embedding', chunks: chunks.length });
     await ensureCollection();
-    const vectors = await getVectors(repoId, chunks);
+    const vectors = await getVectors(repoId, chunks, report);
 
-    onProgress('storing');
+    report({ stage: 'storing', embeddingEndsAt: null });
     // Store the new chunks before deleting the old ones, so a failure in between
     // never loses vectors we have already paid for.
     const newIds = await upsertChunks(repoId, chunks, vectors);
     await deleteRepoVectors(repoId, newIds);
 
-    onProgress('done');
+    report({ stage: 'done' });
     return {
       repoId,
       commitSha,

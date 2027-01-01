@@ -3,8 +3,8 @@
 Ask questions about any public GitHub repository. Answers come only from that
 repo's content, with links to the exact lines that were used.
 
-The backend works as a JSON API. The website is being built: today it has the Home screen,
-where you paste a link and start the reading. Asking questions still needs the API.
+The backend works as a JSON API. The website is being built: today you can paste
+a link and follow the reading. Asking questions still needs the API.
 
 ## How it works
 
@@ -78,7 +78,7 @@ The website looks for the API at `http://localhost:5000`. To change that, copy
 | Endpoint | Purpose |
 |---|---|
 | `POST /ingest` | Start indexing a repo. Body: `{ "repoUrl": "https://github.com/owner/repo" }`. Returns a `jobId`. |
-| `GET /ingest/:jobId` | Check progress. |
+| `GET /ingest/:jobId` | Check progress: the current step, files, pieces and an estimate of the time left. |
 | `POST /chat` | Ask a question. Body: `{ "repoId": "owner/repo", "question": "...", "sessionId": "..." }`. Leave out `sessionId` to start a new chat. Returns `answer`, `sources`, `toolCalls` and `sessionId`. |
 | `GET /chats/:sessionId` | Load a saved chat. |
 | `DELETE /chats/:sessionId` | Delete a saved chat. |
@@ -99,6 +99,6 @@ The exact shape of every request and response is in
 
 None of these are built yet:
 
-- **Website:** the reading progress and chat screens
+- **Website:** the chat screen
 - **Docker:** containers for the app itself (today only Redis and PostgreSQL run in Docker)
 - **Evaluation:** retrieval quality and latency ([docs/evaluation.md](docs/evaluation.md))

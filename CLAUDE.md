@@ -41,6 +41,7 @@ node --experimental-test-module-mocks scripts/test-chat-sessions.mjs # real Post
 node --experimental-test-module-mocks scripts/test-history.mjs # fake Gemini server, offline
 node scripts/test-followup.mjs   # real Gemini, 3 questions. Needs expressjs/morgan ingested
 node scripts/test-agent.mjs      # real Gemini, heavy on quota. Add 1-5 to run one question
+node scripts/fake-ingest-server.mjs # API on port 5001 with a fake ingestion, to try the website
 ```
  
 The website has its own folder. It needs the API, and the worker to finish an ingestion:
@@ -99,8 +100,12 @@ Next.js 16 (App Router), TypeScript and Tailwind 4, in `frontend/src/`:
 - `components/layout/`: `Header`, `Logo`
 - `components/ui/`: `Button`, `TextInput`, `ErrorMessage`. They know nothing about repos
 - `components/home/`: `RepoForm` (owns the state), `ExampleRepos`, `ExampleAnswer`
+- `components/reading/`: `ReadingScreen` (follows the job and picks what to show), `ReadingTitle`,
+  `StepList`, `Step`, `CheckMark`, `ProgressBar`, `FailedJob`, `UnknownJob`, `ReadingProblem`,
+  `OfflineNotice`
 - `components/code/`: `CodeViewer`, which the Chat screen will reuse
-- `lib/`: `api.ts` has every backend call, `repo-url.ts` checks the link
+- `lib/`: `api.ts` has every backend call, `repo-url.ts` checks the link, `use-ingest-status.ts`
+  asks for progress, `reading-steps.ts` turns a job into the words on the screen
 
 ## Rules to keep
 - Repo content, user input and model tool arguments are all untrusted.
@@ -139,8 +144,9 @@ Both are done:
       Step 2 done: shared types and `src/services`.
       Step 3 done: API types and the rest of `src`. No JavaScript is left there
 - [ ] E: frontend in Next.js (App Router) + TypeScript.
-      Step 1 done: setup and the Home screen. `/read/<jobId>` is only a placeholder.
-      Still to do: the Reading and Chat screens
+      Step 1 done: setup and the Home screen.
+      Step 2 done: the Reading screen, and progress details in `GET /ingest/:jobId`.
+      Still to do: the Chat screen. `/chat/<owner>/<repo>` is only a placeholder
 - [ ] F: Docker, docker-compose, CI
 - [ ] G: deploy the backend (Render, Frankfurt, near Qdrant) and the frontend (Vercel)
 - [ ] H: evaluation (precision@k, latency) and README with architecture diagram
@@ -178,6 +184,10 @@ Both are done:
   BullMQ's own, with the generic message.
 - If Redis is down, both `/ingest` endpoints answer 503 within about 4 seconds.
 - Completed jobs are deleted after 1 day and failed ones after 7, when a later job finishes.
+- The worker saves an `IngestProgress` object with the job after every step and batch. The API turns
+  it into the fields of `IngestStatusResponse`. The numbers are `null` until they are known.
+- The time left is an estimate from the embedder, which knows the limit per minute. It exists only
+  while embedding, because that is nearly all of the time.
 - On Ctrl+C or SIGTERM the worker finishes its job, for up to 25 seconds. An unfinished job runs
   again from the start on the next worker, usually after 30 to 60 seconds.
 
@@ -232,14 +242,19 @@ Both are done:
 - The model's tool arguments are `unknown`, so TypeScript refuses to use them before a real check.
 
 ### Phase E notes
-- `website-design.html` in the repo root is the approved design. Use it as a reference, never import it.
+- `docs/website-design.html` is the approved design. Use it as a reference, never import it.
 - One component per file, with one job and typed props. Create folders and files only when needed.
 - Colours and fonts are only in `globals.css`. Tailwind's own colours are switched off there, so a
   class like `bg-red-500` does nothing. The only exception is `icon.svg`, the browser tab icon.
-- `"use client"` only where it is needed (state, clicks). So far that is only `RepoForm`.
+- `"use client"` only where it is needed (state, clicks). `RepoForm` and `ReadingScreen` have it, and
+  everything they import runs in the browser too.
 - Import only types from the backend, with `import type`, and only in `lib/api.ts`.
 - `NEXT_PUBLIC_API_URL` is the backend address, `http://localhost:5000` by default. It is built into
   the JavaScript, so changing it needs a new build. It is public: never put a secret in it.
+- The Reading screen asks for progress every 2.5 seconds, always after the previous answer. It stops
+  when the job ends or the page closes, and pauses while the tab is hidden.
+- The job lives in the backend, so the address `/read/<jobId>` is all the website has to remember.
+- "About 80 a minute" on the Reading screen is fixed text. Change it with `EMBED_CHUNKS_PER_MINUTE`.
 - The design has no error colour, so error messages use an icon in the accent colour.
 - Express stays the backend. Use the types in `backend/src/api-types.ts` for its requests and responses.
 - The browser calls Express directly, so rate limiting sees real client IPs.

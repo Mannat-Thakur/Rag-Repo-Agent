@@ -46,7 +46,7 @@ if (isCrashWorker) {
   await startIngestWorker({
     options: QUICK_RECOVERY,
     ingest: (_url, onProgress) => {
-      onProgress('embedding');
+      onProgress({ stage: 'embedding' });
       process.send('started');
       return new Promise(() => {});
     },
@@ -97,6 +97,7 @@ let active = 0;
 let mostActive = 0;
 let release;
 const noDatabase = async () => {}; // saving the repo is tested in test-chat-sessions.mjs
+const NOTHING_KNOWN = { files: null, chunks: null, chunksToEmbed: null, embeddedChunks: null };
 const RESULT = { repoId: 'o/ok', commitSha: 'abc', files: 1, chunks: 2, seconds: 3 };
 const geminiError = (status, text = '') => new ApiError({ status, message: `raw Gemini ${text}` });
 async function fakeIngest(repoUrl, onProgress) {
@@ -105,8 +106,12 @@ async function fakeIngest(repoUrl, onProgress) {
   active += 1;
   mostActive = Math.max(mostActive, active);
   try {
-    onProgress('cloning');
-    if (name === 'slow') await new Promise((resolve) => { release = resolve; });
+    onProgress({ ...NOTHING_KNOWN, stage: 'cloning' });
+    if (name === 'slow') {
+      await new Promise((resolve) => { release = resolve; });
+      onProgress({ stage: 'embedding', files: 14, chunks: 216, chunksToEmbed: 213, embeddedChunks: 160, embeddingEndsAt: Date.now() + 60000 });
+      await new Promise((resolve) => { release = resolve; });
+    }
     else await new Promise((resolve) => setTimeout(resolve, 30));
     if (name === 'flaky' && runs[name] === 1) throw new Error('raw network detail');
     if (name === 'invalid') throw new IngestError('No ingestible files found in this repository');
@@ -147,7 +152,10 @@ try {
   assert.equal(r.code, 202);
   assert.deepEqual(r.body, { jobId: slowId, status: 'queued' });
   assert.deepEqual((await get(slowId)).body,
-    { jobId: slowId, status: 'queued', stage: null, result: null, error: null });
+    {
+      jobId: slowId, status: 'queued', stage: null, result: null, error: null, repoId: 'o/slow',
+      jobsAhead: 0, willRetry: false, ...NOTHING_KNOWN, secondsLeft: null,
+    });
   ok('the API recovers, and a new job waits as "queued" with no worker running');
 
   // 3) duplicates, one job at a time (two workers on purpose), then a clean stop
@@ -162,13 +170,29 @@ try {
 
   const okId = (await post('o/ok')).body.jobId;
   await new Promise((resolve) => setTimeout(resolve, 300));
-  assert.equal((await get(okId)).body.status, 'queued');
-  assert.equal((await get(slowId)).body.stage, 'cloning');
+  const lineId = (await post('o/line')).body.jobId;
+  assert.deepEqual([(await get(okId)).body.jobsAhead, (await get(lineId)).body.jobsAhead], [1, 2]);
+  ok('waiting jobs know how many repos go first');
+
+  let body = (await get(slowId)).body;
+  assert.deepEqual([body.stage, body.files, body.jobsAhead], ['cloning', null, null]);
   release();
-  assert.deepEqual(await finished(okId),
-    { jobId: okId, status: 'completed', stage: 'done', result: RESULT, error: null });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  body = (await get(slowId)).body;
+  assert.deepEqual(
+    [body.repoId, body.stage, body.files, body.chunks, body.embeddedChunks, body.chunksToEmbed],
+    ['o/slow', 'embedding', 14, 216, 160, 213],
+  );
+  assert.ok(body.secondsLeft >= 55 && body.secondsLeft <= 60, `secondsLeft ${body.secondsLeft}`);
+  assert.equal('embeddingEndsAt' in body, false);
+  ok('a running job reports its repo, files, pieces and time left');
+  release();
+  assert.deepEqual(await finished(okId), {
+    jobId: okId, status: 'completed', stage: 'done', result: RESULT, error: null, repoId: 'o/ok',
+    jobsAhead: null, willRetry: false, ...NOTHING_KNOWN, files: 1, chunks: 2, secondsLeft: null,
+  });
   assert.equal(mostActive, 1);
-  ok('one job at a time, even with two workers; the result has the same shape as before');
+  ok('one job at a time, even with two workers; the finished job keeps its numbers');
 
   // 4) retries and safe messages
   const expected = [
@@ -178,6 +202,13 @@ try {
     ['busy', 3, 'failed', GEMINI_BUSY_MESSAGE],
     ['broken', 3, 'failed', 'Ingestion failed due to an internal error'],
   ];
+  const retryId = (await post('o/flaky')).body.jobId;
+  while (!(await get(retryId)).body.willRetry) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual([(await get(retryId)).body.status, (await get(retryId)).body.stage], ['queued', null]);
+  assert.equal((await finished(retryId)).willRetry, false);
+  delete runs.flaky;
+  ok('between two attempts, the job says that it will retry');
+
   const ids = [];
   for (const [name] of expected) ids.push((await post(`o/${name}`)).body.jobId);
   for (const [i, [name, wantRuns, status, error]] of expected.entries()) {
@@ -207,6 +238,8 @@ try {
   const nextId = (await post('o/next')).body.jobId;
   const stopped = Promise.all(workers.map((worker) => worker.stop()));
   await new Promise((resolve) => setTimeout(resolve, 300));
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 100));
   release();
   await stopped;
   assert.equal((await get(lastId)).body.status, 'completed');
